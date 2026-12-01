@@ -66,30 +66,39 @@ public sealed class ColumnSchema
             throw new ArgumentException("Schema ExpectedType must be a closed value or reference type.");
     }
 
-    internal void Validate(object? value, bool exists, long rowNumber, string column)
+    internal bool Check(object? value, bool exists, long rowNumber, string column, SchemaValidationReport? report)
     {
-        void Fail(SchemaErrorCode code) => throw new SchemaValidationException(code, rowNumber, column);
-        if (!exists && Required) Fail(SchemaErrorCode.MissingField);
+        var violation = GetViolation(value, exists);
+        if (violation is not SchemaErrorCode code) return true;
+        report?.Record(code, rowNumber, column);
+        if (report is null || report.Mode == SchemaValidationMode.Strict)
+            throw new SchemaValidationException(code, rowNumber, column);
+        return false;
+    }
+
+    private SchemaErrorCode? GetViolation(object? value, bool exists)
+    {
+        if (!exists && Required) return SchemaErrorCode.MissingField;
         if (value is null or DBNull)
         {
-            if (!AllowNull) Fail(SchemaErrorCode.NullNotAllowed);
-            return;
+            return AllowNull ? null : SchemaErrorCode.NullNotAllowed;
         }
         if (ExpectedType is { } expected && !(Nullable.GetUnderlyingType(expected) ?? expected).IsInstanceOfType(value))
-            Fail(SchemaErrorCode.TypeMismatch);
+            return SchemaErrorCode.TypeMismatch;
         if (Minimum is not null || Maximum is not null)
         {
             if (value is not (byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal))
-                Fail(SchemaErrorCode.NumericRange);
+                return SchemaErrorCode.NumericRange;
             decimal number;
             try { number = Convert.ToDecimal(value, CultureInfo.InvariantCulture); }
-            catch (OverflowException) { Fail(SchemaErrorCode.NumericRange); return; }
+            catch (OverflowException) { return SchemaErrorCode.NumericRange; }
             if ((Minimum is decimal min && number < min) || (Maximum is decimal max && number > max))
-                Fail(SchemaErrorCode.NumericRange);
+                return SchemaErrorCode.NumericRange;
         }
         if (MaxLength is int length && (value is not string text || text.Length > length))
-            Fail(SchemaErrorCode.StringLength);
+            return SchemaErrorCode.StringLength;
         if (Predicate is not null && !Predicate(value))
-            Fail(SchemaErrorCode.CustomRule);
+            return SchemaErrorCode.CustomRule;
+        return null;
     }
 }

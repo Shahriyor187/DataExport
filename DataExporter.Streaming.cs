@@ -24,6 +24,10 @@ public sealed class StreamingExcelOptions
     /// <summary>Explicit ordered source names and aliases. Cannot be combined with Columns or ColumnHeaders.</summary>
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
 
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get; init; }
+
+
     internal ExportColumnMapping[]? ResolvedValueMappings { get; init; }
 
     internal StreamingExcelOptions ResolveColumnMappings()
@@ -36,6 +40,7 @@ public sealed class StreamingExcelOptions
         {
             Columns = mapping.Select(c => c.SourceName).ToArray(),
             ResolvedValueMappings = mapping,
+            ValidationReport = ValidationReport,
             ColumnHeaders = mapping.ToDictionary(c => c.SourceName, c => c.OutputHeader ?? c.SourceName, StringComparer.Ordinal),
             WorksheetName = WorksheetName, IncludeHeaders = IncludeHeaders,
             SplitLargeWorksheets = SplitLargeWorksheets, MaxRowsPerWorksheet = MaxRowsPerWorksheet,
@@ -117,6 +122,7 @@ public sealed partial class DataExporter
             options = new StreamingExcelOptions
             {
                 Columns = fieldNames,
+                ValidationReport = options.ValidationReport,
                 ColumnHeaders = options.ColumnHeaders,
                 WorksheetName = options.WorksheetName,
                 IncludeHeaders = options.IncludeHeaders,

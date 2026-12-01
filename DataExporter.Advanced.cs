@@ -33,7 +33,7 @@ public sealed partial class DataExporter
     private ExportProgressTracker? BufferedProgress(DataExportOptions options, CancellationToken token = default)
     {
         ExportProgressTracker.Validate(options.ProgressIntervalRows, options.TotalRows);
-        return ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, RowWindow(options).Count, token);
+        return ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : RowWindow(options).Count, token);
     }
 
     private IEnumerable<Dictionary<string, object>> TrackedRows(DataExportOptions options, ExportProgressTracker? progress, CancellationToken token = default)
@@ -203,12 +203,15 @@ public sealed partial class DataExporter
         {
             sourceRow++;
             cancellationToken.ThrowIfCancellationRequested();
+            bool invalid = false;
             var values = columns.Select((key, index) =>
             {
                 var exists = row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
-            await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            var line = JoinCsv(values, options.CsvDelimiter);
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
+            await writer.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
             progress?.RowWritten();
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -230,7 +233,7 @@ public sealed partial class DataExporter
         ArgumentNullException.ThrowIfNull(output);
         options ??= new DataExportOptions();
         ValidateCsvOptions(options);
-        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.TotalRows, cancellationToken);
+        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : options.TotalRows, cancellationToken);
         await using var writer = new StreamWriter(output, options.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
         List<string>? columns = MappedColumnNames(options) ?? options.Columns?.ToList();
         var headerWritten = false;
@@ -253,14 +256,19 @@ public sealed partial class DataExporter
             if (remainingSkip > 0) { remainingSkip--; continue; }
 
             long sourceRow = options.RowOffset + written + 1;
+            bool invalid = false;
             var values = columns.Select((key, index) =>
             {
                 var exists = row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
-            await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            var line = JoinCsv(values, options.CsvDelimiter);
             written++;
-            progress?.RowWritten();
+            if (options.ValidationReport?.ShouldSkip(invalid) != true)
+            {
+                await writer.WriteLineAsync(line.AsMemory(), cancellationToken).ConfigureAwait(false);
+                progress?.RowWritten();
+            }
             if (options.MaxRows is long limit && written >= limit) break;
         }
         if (!headerWritten && options.CsvIncludeHeaders && columns is { Count: > 0 } &&
@@ -316,15 +324,22 @@ public sealed partial class DataExporter
                 worksheet.Row(1).Style.Font.Bold = true;
         }
 
+        int outputRows = 0;
+        var mappedValues = new object?[columns.Count];
         for (var rowIndex = 0; rowIndex < count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var row = _data[start + rowIndex];
+            bool invalid = false;
             for (var colIndex = 0; colIndex < columns.Count; colIndex++)
             {
                 var exists = row.TryGetValue(columns[colIndex], out var value);
-                SetCellValue(worksheet.Cell(rowIndex + firstDataRow, colIndex + 1), options.ColumnMappings is { } mappings ? mappings[colIndex].ValidateAndTransform(value, exists, (long)start + rowIndex + 1) : value);
+                mappedValues[colIndex] = options.ColumnMappings is { } mappings ? mappings[colIndex].ValidateAndTransform(value, exists, (long)start + rowIndex + 1, options.ValidationReport, ref invalid) : value;
             }
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
+            for (var colIndex = 0; colIndex < columns.Count; colIndex++)
+                SetCellValue(worksheet.Cell(outputRows + firstDataRow, colIndex + 1), mappedValues[colIndex]);
+            outputRows++;
             progress?.RowWritten();
         }
 
@@ -333,7 +348,7 @@ public sealed partial class DataExporter
             if (options.ExcelFreezeHeader)
                 worksheet.SheetView.FreezeRows(1);
             if (options.ExcelAutoFilter)
-                worksheet.Range(1, 1, Math.Max(1, count + 1), columns.Count).SetAutoFilter();
+                worksheet.Range(1, 1, Math.Max(1, outputRows + 1), columns.Count).SetAutoFilter();
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (columns.Count > 0 && options.ExcelAutoFitColumns)
@@ -394,12 +409,15 @@ public sealed partial class DataExporter
         foreach (var row in SelectedRows(options))
         {
             sourceRow++;
+            bool invalid = false;
             var values = columns.Select((key, index) =>
             {
                 var exists = row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
-            writer.WriteLine(JoinCsv(values, options.CsvDelimiter));
+            var line = JoinCsv(values, options.CsvDelimiter);
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
+            writer.WriteLine(line);
             progress?.RowWritten();
         }
     }

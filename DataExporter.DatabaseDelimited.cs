@@ -23,7 +23,7 @@ public sealed partial class DataExporter
 
         options ??= new DataExportOptions();
         ValidateCsvOptions(options);
-        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.TotalRows, cancellationToken);
+        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : options.TotalRows, cancellationToken);
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) ||
             names.Distinct(StringComparer.Ordinal).Count() != names.Length)
@@ -67,17 +67,19 @@ public sealed partial class DataExporter
             if (!hasRow) break;
             if (remainingSkip > 0) { remainingSkip--; continue; }
 
+            bool invalid = false;
             foreach (var (source, target) in readOrder)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var isNull = await reader.IsDBNullAsync(source, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 var value = isNull ? null : reader.GetValue(source);
-                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].ValidateAndTransform(value, true, options.RowOffset + written + 1) : value, protect);
+                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].ValidateAndTransform(value, true, options.RowOffset + written + 1, options.ValidationReport, ref invalid) : value, protect);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             written++;
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
+            await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             progress?.RowWritten();
         }
 

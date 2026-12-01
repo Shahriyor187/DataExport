@@ -29,7 +29,7 @@ public sealed partial class DataExporter
         Stream destination, StreamingExcelOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.TotalRows, cancellationToken);
+        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : options.TotalRows, cancellationToken);
         var columns = options.Columns?.ToList();
         ValidateStreamingColumns(columns);
         var sheetNames = new List<string>();
@@ -47,34 +47,37 @@ public sealed partial class DataExporter
                 ValidateStreamingColumns(columns);
                 if (remainingSkip > 0) { remainingSkip--; continue; }
 
-                if (sheet is null || sheet.RowCount == options.MaxRowsPerWorksheet)
-                {
-                    if (sheet is not null)
-                    {
-                        if (!options.SplitLargeWorksheets)
-                            throw new InvalidOperationException(
-                                "The worksheet row limit was exceeded. Enable SplitLargeWorksheets.");
-                        sheet.Dispose();
-                        sheet = null;
-                    }
-
-                    var index = sheetNames.Count + 1;
-                    sheet = OpenSheet(zip, index, options, columns);
-                    sheetNames.Add(GetSheetName(options.WorksheetName, index));
-                }
-
                 // Only one row is materialized at any time. Later unmatched fields
                 // are ignored unless the caller supplies an explicit column schema.
+                bool invalid = false;
                 var values = new object?[columns.Count];
                 for (var i = 0; i < columns.Count; i++)
                 {
                     var exists = row.TryGetValue(columns[i], out values[i]);
                     if (options.ResolvedValueMappings is { } mappings)
-                        values[i] = mappings[i].ValidateAndTransform(values[i], exists, options.RowOffset + written + 1);
+                        values[i] = mappings[i].ValidateAndTransform(values[i], exists, options.RowOffset + written + 1, options.ValidationReport, ref invalid);
                 }
-                sheet.WriteRow(values, header: false);
                 written++;
-                progress?.RowWritten();
+                if (options.ValidationReport?.ShouldSkip(invalid) != true)
+                {
+                    if (sheet is null || sheet.RowCount == options.MaxRowsPerWorksheet)
+                    {
+                        if (sheet is not null)
+                        {
+                            if (!options.SplitLargeWorksheets)
+                                throw new InvalidOperationException(
+                                    "The worksheet row limit was exceeded. Enable SplitLargeWorksheets.");
+                            sheet.Dispose();
+                            sheet = null;
+                        }
+    
+                        var index = sheetNames.Count + 1;
+                        sheet = OpenSheet(zip, index, options, columns);
+                        sheetNames.Add(GetSheetName(options.WorksheetName, index));
+                    }
+                    sheet.WriteRow(values, header: false);
+                    progress?.RowWritten();
+                }
                 if (options.MaxRows is long limit && written >= limit) break;
             }
 

@@ -38,6 +38,10 @@ public sealed class DataExportOptions
     /// <summary>Explicit source columns in output order, with optional aliases. Cannot be combined with Columns.</summary>
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
 
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get; init; }
+
+
     /// <summary>Field separator for CSV; comma by default.</summary>
     public char CsvDelimiter { get; set; } = ',';
     /// <summary>Include the column names as the first CSV row.</summary>

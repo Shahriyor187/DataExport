@@ -21,9 +21,14 @@ public sealed record ExportColumnMapping(string SourceName, string? OutputHeader
     /// <summary>Optional strict validation of the original source value.</summary>
     public ColumnSchema? Schema { get; init; }
 
-    internal object? ValidateAndTransform(object? value, bool exists, long rowNumber)
+    internal object? ValidateAndTransform(object? value, bool exists, long rowNumber,
+        SchemaValidationReport? report, ref bool invalid)
     {
-        Schema?.Validate(value, exists, rowNumber, SourceName);
+        if (Schema is not null && !Schema.Check(value, exists, rowNumber, SourceName, report))
+        {
+            invalid = true;
+            return null;
+        }
         return Transform(value);
     }
 
@@ -90,24 +95,28 @@ public sealed partial class DataExporter
         ExportProgressTracker? progress, CancellationToken token = default)
     {
         var mapping = ResolveColumnMappings(options);
-        var rows = progress is null ? SelectedRows(options) : TrackedRows(options, progress, token);
-        return mapping is null ? rows : Project(rows, mapping, options.RowOffset, token);
+        if (mapping is null)
+            return progress is null ? SelectedRows(options) : TrackedRows(options, progress, token);
+        return Project(SelectedRows(options), mapping, options.RowOffset, token, options.ValidationReport, progress);
 
         static IEnumerable<Dictionary<string, object>> Project(IEnumerable<Dictionary<string, object>> source,
-            ExportColumnMapping[] plan, long offset, CancellationToken cancellationToken)
+            ExportColumnMapping[] plan, long offset, CancellationToken cancellationToken, SchemaValidationReport? report, ExportProgressTracker? progress)
         {
             long rowNumber = offset;
             foreach (var row in source)
             {
                 rowNumber++;
                 cancellationToken.ThrowIfCancellationRequested();
+                bool invalid = false;
                 var projected = new Dictionary<string, object>(plan.Length, StringComparer.Ordinal);
                 foreach (var column in plan)
                 {
                     var exists = row.TryGetValue(column.SourceName, out var value);
-                    projected.Add(column.OutputHeader ?? column.SourceName, column.ValidateAndTransform(value, exists, rowNumber)!);
+                    projected.Add(column.OutputHeader ?? column.SourceName, column.ValidateAndTransform(value, exists, rowNumber, report, ref invalid)!);
                 }
+                if (report?.ShouldSkip(invalid) == true) continue;
                 yield return projected;
+                progress?.RowWritten();
             }
         }
     }
