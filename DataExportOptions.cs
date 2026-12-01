@@ -16,7 +16,9 @@ public enum ExportFormat
     /// <summary>Tab-separated values.</summary>
     Tsv,
     /// <summary>Newline-delimited JSON (one compact object per line).</summary>
-    Ndjson
+    Ndjson,
+    /// <summary>Apache Parquet, written using the optional Parquet extension rather than the core format dispatcher.</summary>
+    Parquet
 }
 
 /// <summary>Optional export settings. The existing file-based methods remain available.</summary>

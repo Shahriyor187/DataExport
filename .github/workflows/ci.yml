@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master, "chore/**", "feat/phase-2-streaming"]
+    branches: [master, "chore/**", "feat/phase-2-streaming", "feat/phase-3-data-engineering"]
   pull_request:
-    branches: [master, "feat/phase-1-safe-file-output"]
+    branches: [master, "feat/phase-1-safe-file-output", "feat/phase-2-streaming"]
 
 permissions:
   contents: read

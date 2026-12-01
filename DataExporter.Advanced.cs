@@ -462,7 +462,7 @@ public sealed partial class DataExporter
         return formatted;
     }
 
-    private static Dictionary<string, object> ObjectToRow<T>(T value)
+    internal static Dictionary<string, object> ObjectToRow<T>(T value)
     {
         if (value is IDictionary<string, object> dictionary)
             return new Dictionary<string, object>(dictionary, StringComparer.Ordinal);

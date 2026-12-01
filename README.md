@@ -370,3 +370,7 @@ Run `dotnet run -c Release --project benchmarks/DataExport.Benchmarks -- --delim
 ## Multi-file streaming exports (Phase 2 preview, unreleased)
 
 `WriteRolloverAsync` splits async or database records into a new directory of CSV, TSV, JSON, NDJSON or XML parts using row, byte, file-count and total-output limits. See [rollover](docs/PHASE_2F_ROLLOVER.md) and [benchmarks](docs/PHASE_2G_BENCHMARKS.md). These APIs are not in published v2.1.0.
+
+## Optional Parquet export (Phase 3 preview, unreleased)
+
+The development-only `extensions/DataExport.Parquet` project provides staged flat-column Parquet export. It is not part of the published DataExport package and does not add Parquet.Net to core dependencies. See [Phase 3A](docs/PHASE_3A_PARQUET.md).

@@ -1,0 +1,29 @@
+name: Optional Parquet extension
+on:
+  push:
+    branches: ["feat/phase-3-data-engineering"]
+  pull_request:
+    branches: [master, "feat/phase-2-streaming"]
+    paths: ["extensions/**", "tests/DataExport.Parquet.Tests/**", "DataExport.csproj", "DataExporter*.cs", ".github/workflows/parquet.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet restore tests/DataExport.Parquet.Tests/DataExport.Parquet.Tests.csproj
+      - name: Audit optional dependency graph
+        run: |
+          dotnet list extensions/DataExport.Parquet/DataExport.Parquet.csproj package --vulnerable --include-transitive --format json --output-version 1 --no-restore > parquet-audit.json
+          dotnet list extensions/DataExport.Parquet/DataExport.Parquet.csproj package --include-transitive --format json --output-version 1 --no-restore > parquet-inventory.json
+          python3 .github/scripts/check-nuget-audit.py parquet-audit.json parquet-inventory.json
+      - run: dotnet test tests/DataExport.Parquet.Tests/DataExport.Parquet.Tests.csproj -c Release --no-restore
