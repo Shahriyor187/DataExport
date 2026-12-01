@@ -21,6 +21,26 @@ public sealed class StreamingExcelOptions
     /// <summary>Explicit input property/field names and order. Required when later records have different keys.</summary>
     public IReadOnlyList<string>? Columns { get; set; }
 
+    /// <summary>Explicit ordered source names and aliases. Cannot be combined with Columns or ColumnHeaders.</summary>
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
+
+    internal StreamingExcelOptions ResolveColumnMappings()
+    {
+        if (ColumnMappings is null) return this;
+        if (Columns is not null || ColumnHeaders is not null)
+            throw new ArgumentException("ColumnMappings cannot be combined with Columns or ColumnHeaders.");
+        var mapping = ColumnMappingPlan.Create(ColumnMappings);
+        return new StreamingExcelOptions
+        {
+            Columns = mapping.Select(c => c.SourceName).ToArray(),
+            ColumnHeaders = mapping.ToDictionary(c => c.SourceName, c => c.OutputHeader ?? c.SourceName, StringComparer.Ordinal),
+            WorksheetName = WorksheetName, IncludeHeaders = IncludeHeaders,
+            SplitLargeWorksheets = SplitLargeWorksheets, MaxRowsPerWorksheet = MaxRowsPerWorksheet,
+            RowOffset = RowOffset, MaxRows = MaxRows, Progress = Progress,
+            ProgressIntervalRows = ProgressIntervalRows, TotalRows = TotalRows
+        };
+    }
+
     /// <summary>Optional display headers keyed by input column name.</summary>
     public IReadOnlyDictionary<string, string>? ColumnHeaders { get; set; }
 
@@ -50,7 +70,8 @@ public sealed partial class DataExporter
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(records);
-        ValidateStreamingExcelArguments(destination, options ??= new StreamingExcelOptions());
+        options = (options ?? new StreamingExcelOptions()).ResolveColumnMappings();
+        ValidateStreamingExcelArguments(destination, options);
         async IAsyncEnumerable<IReadOnlyDictionary<string, object?>> Rows(
             [EnumeratorCancellation] CancellationToken ct)
         {
@@ -77,7 +98,8 @@ public sealed partial class DataExporter
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(reader);
-        ValidateStreamingExcelArguments(destination, options ??= new StreamingExcelOptions());
+        options = (options ?? new StreamingExcelOptions()).ResolveColumnMappings();
+        ValidateStreamingExcelArguments(destination, options);
         var fieldNames = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (fieldNames.Distinct(StringComparer.Ordinal).Count() != fieldNames.Length)
             throw new ArgumentException("Database field names must be unique. Alias duplicate columns in the query.", nameof(reader));

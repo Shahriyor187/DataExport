@@ -25,6 +25,7 @@ public sealed partial class DataExporter
             ProgressIntervalRows = options.ProgressIntervalRows,
             TotalRows = options.TotalRows,
             Columns = options.Columns,
+            ColumnMappings = options.ColumnMappings,
             RowOffset = options.RowOffset,
             MaxRows = options.MaxRows,
             CsvDelimiter = '\t',

@@ -35,6 +35,9 @@ public sealed class DataExportOptions
     /// <summary>Explicit column names and order, or null to use all discovered columns.</summary>
     public IReadOnlyList<string>? Columns { get; set; }
 
+    /// <summary>Explicit source columns in output order, with optional aliases. Cannot be combined with Columns.</summary>
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
+
     /// <summary>Field separator for CSV; comma by default.</summary>
     public char CsvDelimiter { get; set; } = ',';
     /// <summary>Include the column names as the first CSV row.</summary>

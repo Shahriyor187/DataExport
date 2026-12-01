@@ -120,7 +120,7 @@ public sealed partial class DataExporter
             case ExportFormat.Json:
             {
                 var progress = BufferedProgress(options, cancellationToken);
-                await JsonSerializer.SerializeAsync(output, progress is null ? SelectedRows(options) : TrackedRows(options, progress, cancellationToken), JsonOptions, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(output, StructuredRows(options, progress, cancellationToken), JsonOptions, cancellationToken).ConfigureAwait(false);
                 progress?.Finish();
                 break;
             }
@@ -136,7 +136,7 @@ public sealed partial class DataExporter
                 }))
                 {
                     var root = new XElement("data");
-                    foreach (var row in SelectedRows(options))
+                    foreach (var row in StructuredRows(options, null, cancellationToken))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         var entry = new XElement("entry");
@@ -197,7 +197,7 @@ public sealed partial class DataExporter
         var columns = SelectColumns(options, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (options.CsvIncludeHeaders && columns.Count > 0)
-            await writer.WriteLineAsync(JoinCsv(columns.Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
         foreach (var row in SelectedRows(options))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -230,7 +230,7 @@ public sealed partial class DataExporter
         ValidateCsvOptions(options);
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.TotalRows, cancellationToken);
         await using var writer = new StreamWriter(output, options.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
-        List<string>? columns = options.Columns?.ToList();
+        List<string>? columns = MappedColumnNames(options) ?? options.Columns?.ToList();
         var headerWritten = false;
         long remainingSkip = options.RowOffset, written = 0;
 
@@ -245,7 +245,7 @@ public sealed partial class DataExporter
             if (!headerWritten)
             {
                 if (options.CsvIncludeHeaders && columns.Count > 0)
-                    await writer.WriteLineAsync(JoinCsv(columns.Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+                    await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
                 headerWritten = true;
             }
             if (remainingSkip > 0) { remainingSkip--; continue; }
@@ -262,7 +262,7 @@ public sealed partial class DataExporter
         }
         if (!headerWritten && options.CsvIncludeHeaders && columns is { Count: > 0 } &&
             (options.RowOffset != 0 || options.MaxRows is not null))
-            await writer.WriteLineAsync(JoinCsv(columns.Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
@@ -303,10 +303,11 @@ public sealed partial class DataExporter
         var worksheet = workbook.Worksheets.Add(options.WorksheetName);
         if (options.ExcelIncludeHeaders)
         {
+            var headers = OutputHeaders(columns, options);
             for (var index = 0; index < columns.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                worksheet.Cell(1, index + 1).Value = columns[index];
+                worksheet.Cell(1, index + 1).Value = headers[index];
             }
             if (options.ExcelBoldHeaders && columns.Count > 0)
                 worksheet.Row(1).Style.Font.Bold = true;
@@ -371,7 +372,7 @@ public sealed partial class DataExporter
     private List<string> SelectColumns(DataExportOptions options, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var columns = options.Columns?.ToList() ?? GetColumns(cancellationToken);
+        var columns = MappedColumnNames(options) ?? options.Columns?.ToList() ?? GetColumns(cancellationToken);
         if (columns.Any(string.IsNullOrWhiteSpace) || columns.Distinct(StringComparer.Ordinal).Count() != columns.Count)
             throw new ArgumentException("Columns must contain unique, nonempty names.", nameof(options));
         return columns;
@@ -385,7 +386,7 @@ public sealed partial class DataExporter
             return;
 
         if (options.CsvIncludeHeaders)
-            writer.WriteLine(JoinCsv(columns.Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter));
+            writer.WriteLine(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter));
         foreach (var row in SelectedRows(options))
         {
             var values = columns.Select(key =>

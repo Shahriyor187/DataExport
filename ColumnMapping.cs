@@ -1,0 +1,67 @@
+namespace DataExportPackage;
+
+/// <summary>Maps a source property, dictionary key or database column to an optional output name.</summary>
+/// <param name="SourceName">Case-sensitive source name.</param>
+/// <param name="OutputHeader">Output name; null preserves the source name.</param>
+public sealed record ExportColumnMapping(string SourceName, string? OutputHeader = null);
+
+internal static class ColumnMappingPlan
+{
+    internal static ExportColumnMapping[] Create(IReadOnlyList<ExportColumnMapping> mappings)
+    {
+        if (mappings.Count == 0) throw new ArgumentException("ColumnMappings cannot be empty.");
+        var result = mappings.ToArray();
+        var sources = new HashSet<string>(StringComparer.Ordinal);
+        var outputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var map in result)
+        {
+            if (map is null || string.IsNullOrWhiteSpace(map.SourceName) ||
+                string.IsNullOrWhiteSpace(map.OutputHeader ?? map.SourceName))
+                throw new ArgumentException("Column mappings require nonempty names.");
+            if (!sources.Add(map.SourceName) || !outputs.Add(map.OutputHeader ?? map.SourceName))
+                throw new ArgumentException("Column mappings require unique sources and output names.");
+        }
+        return result;
+    }
+}
+
+public sealed partial class DataExporter
+{
+    private static ExportColumnMapping[]? ResolveColumnMappings(DataExportOptions options)
+    {
+        if (options.ColumnMappings is null) return null;
+        if (options.Columns is not null)
+            throw new ArgumentException("ColumnMappings cannot be combined with Columns.", nameof(options));
+        return ColumnMappingPlan.Create(options.ColumnMappings);
+    }
+
+    private static List<string>? MappedColumnNames(DataExportOptions options) =>
+        ResolveColumnMappings(options)?.Select(c => c.SourceName).ToList();
+
+    private static IReadOnlyList<string> OutputHeaders(IReadOnlyList<string> columns, DataExportOptions options) =>
+        ResolveColumnMappings(options)?.Select(c => c.OutputHeader ?? c.SourceName).ToArray() ?? columns;
+
+    private IEnumerable<Dictionary<string, object>> StructuredRows(DataExportOptions options,
+        ExportProgressTracker? progress, CancellationToken token = default)
+    {
+        var mapping = ResolveColumnMappings(options);
+        var rows = progress is null ? SelectedRows(options) : TrackedRows(options, progress, token);
+        return mapping is null ? rows : Project(rows, mapping, token);
+
+        static IEnumerable<Dictionary<string, object>> Project(IEnumerable<Dictionary<string, object>> source,
+            ExportColumnMapping[] plan, CancellationToken cancellationToken)
+        {
+            foreach (var row in source)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var projected = new Dictionary<string, object>(plan.Length, StringComparer.Ordinal);
+                foreach (var column in plan)
+                {
+                    row.TryGetValue(column.SourceName, out var value);
+                    projected.Add(column.OutputHeader ?? column.SourceName, value!);
+                }
+                yield return projected;
+            }
+        }
+    }
+}

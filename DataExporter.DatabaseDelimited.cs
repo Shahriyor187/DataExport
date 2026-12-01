@@ -29,7 +29,7 @@ public sealed partial class DataExporter
             names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty. Alias columns in the query.", nameof(reader));
 
-        var columns = options.Columns?.ToArray() ?? names;
+        var columns = MappedColumnNames(options)?.ToArray() ?? options.Columns?.ToArray() ?? names;
         if (columns.Any(string.IsNullOrWhiteSpace) ||
             columns.Distinct(StringComparer.Ordinal).Count() != columns.Length)
             throw new ArgumentException("Columns must contain unique, nonempty names.", nameof(options));
@@ -52,7 +52,7 @@ public sealed partial class DataExporter
         cancellationToken.ThrowIfCancellationRequested();
         await using var writer = new StreamWriter(output, options.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
         if (options.CsvIncludeHeaders && columns.Length > 0)
-            await writer.WriteLineAsync(JoinCsv(columns.Select(c => CsvValue(c, protect)), delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(c => CsvValue(c, protect)), delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
 
         long written = 0;
         while (limit is null || written < limit.Value)
