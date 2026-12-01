@@ -201,10 +201,10 @@ public sealed partial class DataExporter
         foreach (var row in SelectedRows(options))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var values = columns.Select(key =>
+            var values = columns.Select((key, index) =>
             {
                 row.TryGetValue(key, out var value);
-                return CsvValue(value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
             });
             await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             progress?.RowWritten();
@@ -250,10 +250,10 @@ public sealed partial class DataExporter
             }
             if (remainingSkip > 0) { remainingSkip--; continue; }
 
-            var values = columns.Select(key =>
+            var values = columns.Select((key, index) =>
             {
                 row.TryGetValue(key, out var value);
-                return CsvValue(value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
             });
             await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             written++;
@@ -320,7 +320,7 @@ public sealed partial class DataExporter
             for (var colIndex = 0; colIndex < columns.Count; colIndex++)
             {
                 row.TryGetValue(columns[colIndex], out var value);
-                SetCellValue(worksheet.Cell(rowIndex + firstDataRow, colIndex + 1), value);
+                SetCellValue(worksheet.Cell(rowIndex + firstDataRow, colIndex + 1), options.ColumnMappings is { } mappings ? mappings[colIndex].Transform(value) : value);
             }
             progress?.RowWritten();
         }
@@ -389,10 +389,10 @@ public sealed partial class DataExporter
             writer.WriteLine(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter));
         foreach (var row in SelectedRows(options))
         {
-            var values = columns.Select(key =>
+            var values = columns.Select((key, index) =>
             {
                 row.TryGetValue(key, out var value);
-                return CsvValue(value, options.CsvProtectFormulas);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
             });
             writer.WriteLine(JoinCsv(values, options.CsvDelimiter));
             progress?.RowWritten();

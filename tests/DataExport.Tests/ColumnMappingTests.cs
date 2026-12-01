@@ -12,6 +12,7 @@ public sealed class ColumnMappingTests
 {
     private static DataExportOptions Options() => new()
     {
+        ExcelIncludeHeaders = true,
         ColumnMappings = [new("Score", "Points"), new("Name", "Student")]
     };
 

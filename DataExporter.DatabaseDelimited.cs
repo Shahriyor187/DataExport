@@ -68,7 +68,8 @@ public sealed partial class DataExporter
                 cancellationToken.ThrowIfCancellationRequested();
                 var isNull = await reader.IsDBNullAsync(source, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                fields[target] = isNull ? string.Empty : CsvValue(reader.GetValue(source), protect);
+                var value = isNull ? null : reader.GetValue(source);
+                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].Transform(value) : value, protect);
             }
             cancellationToken.ThrowIfCancellationRequested();
             await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);

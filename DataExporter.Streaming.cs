@@ -24,6 +24,8 @@ public sealed class StreamingExcelOptions
     /// <summary>Explicit ordered source names and aliases. Cannot be combined with Columns or ColumnHeaders.</summary>
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
 
+    internal ExportColumnMapping[]? ResolvedValueMappings { get; init; }
+
     internal StreamingExcelOptions ResolveColumnMappings()
     {
         if (ColumnMappings is null) return this;
@@ -33,6 +35,7 @@ public sealed class StreamingExcelOptions
         return new StreamingExcelOptions
         {
             Columns = mapping.Select(c => c.SourceName).ToArray(),
+            ResolvedValueMappings = mapping,
             ColumnHeaders = mapping.ToDictionary(c => c.SourceName, c => c.OutputHeader ?? c.SourceName, StringComparer.Ordinal),
             WorksheetName = WorksheetName, IncludeHeaders = IncludeHeaders,
             SplitLargeWorksheets = SplitLargeWorksheets, MaxRowsPerWorksheet = MaxRowsPerWorksheet,

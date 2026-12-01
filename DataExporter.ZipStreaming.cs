@@ -67,7 +67,11 @@ public sealed partial class DataExporter
                 // are ignored unless the caller supplies an explicit column schema.
                 var values = new object?[columns.Count];
                 for (var i = 0; i < columns.Count; i++)
+                {
                     row.TryGetValue(columns[i], out values[i]);
+                    if (options.ResolvedValueMappings is { } mappings)
+                        values[i] = mappings[i].Transform(values[i]);
+                }
                 sheet.WriteRow(values, header: false);
                 written++;
                 progress?.RowWritten();

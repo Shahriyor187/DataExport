@@ -1,9 +1,44 @@
+using System.Globalization;
+
 namespace DataExportPackage;
 
 /// <summary>Maps a source property, dictionary key or database column to an optional output name.</summary>
 /// <param name="SourceName">Case-sensitive source name.</param>
 /// <param name="OutputHeader">Output name; null preserves the source name.</param>
-public sealed record ExportColumnMapping(string SourceName, string? OutputHeader = null);
+public sealed record ExportColumnMapping(string SourceName, string? OutputHeader = null)
+{
+    /// <summary>Optional synchronous transformation, including null. Exceptions propagate.</summary>
+    public Func<object?, object?>? ValueConverter { get; init; }
+    /// <summary>Explicit .NET format string; produces text in every format.</summary>
+    public string? Format { get; init; }
+    /// <summary>Optional text formatting culture; specifying it produces text.</summary>
+    public CultureInfo? Culture { get; init; }
+    /// <summary>Replacement for null after conversion.</summary>
+    public string? NullText { get; init; }
+    /// <summary>Target zone for UTC DateTime or DateTimeOffset values.</summary>
+    public TimeZoneInfo? TimeZone { get; init; }
+
+    internal object? Transform(object? value)
+    {
+        if (ValueConverter is null && Format is null && Culture is null && NullText is null && TimeZone is null)
+            return value;
+        if (value is DBNull) value = null;
+        if (ValueConverter is not null) value = ValueConverter(value);
+        if (value is null or DBNull) return NullText;
+        if (TimeZone is not null)
+            value = value switch
+            {
+                DateTimeOffset offset => TimeZoneInfo.ConvertTime(offset, TimeZone),
+                DateTime date when date.Kind == DateTimeKind.Utc => TimeZoneInfo.ConvertTime(new DateTimeOffset(date), TimeZone),
+                _ => throw new ArgumentException("Time zone conversion requires UTC DateTime or DateTimeOffset.")
+            };
+        if (Format is null && Culture is null) return value;
+        var culture = Culture ?? CultureInfo.InvariantCulture;
+        if (value is IFormattable formattable) return formattable.ToString(Format, culture);
+        if (Format is not null) throw new FormatException("A format string requires an IFormattable value.");
+        return Convert.ToString(value, culture);
+    }
+}
 
 internal static class ColumnMappingPlan
 {
@@ -58,7 +93,7 @@ public sealed partial class DataExporter
                 foreach (var column in plan)
                 {
                     row.TryGetValue(column.SourceName, out var value);
-                    projected.Add(column.OutputHeader ?? column.SourceName, value!);
+                    projected.Add(column.OutputHeader ?? column.SourceName, column.Transform(value)!);
                 }
                 yield return projected;
             }
