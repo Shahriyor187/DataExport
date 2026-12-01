@@ -1,0 +1,37 @@
+name: Phase 2 streaming benchmarks
+on:
+  pull_request:
+    branches: [master, "feat/phase-1-safe-file-output"]
+    paths: ["DataExporter*.cs", "benchmarks/**", ".github/workflows/phase2-benchmarks.yml"]
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: "Rows per trial"
+        type: choice
+        options: ["1000", "10000", "100000", "1000000"]
+        default: "100000"
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build benchmarks/DataExport.Benchmarks/DataExport.Benchmarks.csproj -c Release
+      - name: Verify and measure streaming exports
+        env:
+          ROWS: ${{ inputs.rows || '100000' }}
+          REPEATS: ${{ github.event_name == 'workflow_dispatch' && '3' || '1' }}
+        run: |
+          python3 benchmarks/DataExport.Benchmarks/phase2_benchmarks.py --dll benchmarks/DataExport.Benchmarks/bin/Release/net10.0/DataExport.Benchmarks.dll --rows "$ROWS" --repeats "$REPEATS" --output "$RUNNER_TEMP/phase2.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dataexport-phase2-benchmark
+          path: ${{ runner.temp }}/phase2.json
+          if-no-files-found: error
