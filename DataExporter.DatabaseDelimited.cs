@@ -39,7 +39,11 @@ public sealed partial class DataExporter
         for (var i = 0; i < columns.Length; i++)
         {
             if (!ordinals.TryGetValue(columns[i], out var ordinal))
+            {
+                if (options.ColumnMappings?[i].Schema?.Required == true)
+                    throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, columns[i]);
                 throw new ArgumentException($"Unknown database column '{columns[i]}'.", nameof(options));
+            }
             readOrder.Add((ordinal, i));
         }
         readOrder.Sort((a, b) => a.Source.CompareTo(b.Source));
@@ -69,7 +73,7 @@ public sealed partial class DataExporter
                 var isNull = await reader.IsDBNullAsync(source, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 var value = isNull ? null : reader.GetValue(source);
-                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].Transform(value) : value, protect);
+                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].ValidateAndTransform(value, true, options.RowOffset + written + 1) : value, protect);
             }
             cancellationToken.ThrowIfCancellationRequested();
             await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);

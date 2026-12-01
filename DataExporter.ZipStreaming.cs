@@ -68,9 +68,9 @@ public sealed partial class DataExporter
                 var values = new object?[columns.Count];
                 for (var i = 0; i < columns.Count; i++)
                 {
-                    row.TryGetValue(columns[i], out values[i]);
+                    var exists = row.TryGetValue(columns[i], out values[i]);
                     if (options.ResolvedValueMappings is { } mappings)
-                        values[i] = mappings[i].Transform(values[i]);
+                        values[i] = mappings[i].ValidateAndTransform(values[i], exists, options.RowOffset + written + 1);
                 }
                 sheet.WriteRow(values, header: false);
                 written++;

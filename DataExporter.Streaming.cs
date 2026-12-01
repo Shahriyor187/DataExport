@@ -106,6 +106,13 @@ public sealed partial class DataExporter
         var fieldNames = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (fieldNames.Distinct(StringComparer.Ordinal).Count() != fieldNames.Length)
             throw new ArgumentException("Database field names must be unique. Alias duplicate columns in the query.", nameof(reader));
+        if (options.ResolvedValueMappings is { } mappings)
+        {
+            var available = new HashSet<string>(fieldNames, StringComparer.Ordinal);
+            foreach (var map in mappings)
+                if (map.Schema?.Required == true && !available.Contains(map.SourceName))
+                    throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, map.SourceName);
+        }
         if (options.Columns is null)
             options = new StreamingExcelOptions
             {

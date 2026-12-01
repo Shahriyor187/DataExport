@@ -1,0 +1,7 @@
+# Phase 1E — strict source schema
+
+Set Schema on ExportColumnMapping. Rules validate native values before converters: field presence, nullability, expected assignable CLR type (no coercion), inclusive decimal numeric range, maximum string length (UTF-16), and trusted custom predicate. Missing optional fields are treated as null. Null values bypass type/range/length/predicate rules when permitted. Decimal conversion is used only for primitive numeric ranges and rejects nonrepresentable values. Invalid schema definitions fail even on empty selections. Predicates run only on non-null values; thrown callback exceptions propagate.
+
+SchemaValidationException exposes Code, RowNumber (one-based source record number before slicing, or zero for database metadata) and Column; no raw rejected value is included. Required database columns are checked before reading records, including empty readers. For objects/dictionaries field presence is checked per selected record, not on an empty source. Legacy database CSV/TSV unknown-column rejection remains. Validation applies only to selected data rows/columns. Strict mode fails on first violation; earlier bytes may have been written to caller-owned streams, so discard them. Staged file APIs preserve destinations on failure. No implicit string parsing. Lenient modes and bounded structured warnings follow in Phase 1F.
+
+Example: new ExportColumnMapping("Score") { Schema = new() { Required = true, AllowNull = false, ExpectedType = typeof(int), Minimum = 0, Maximum = 1600 } }.

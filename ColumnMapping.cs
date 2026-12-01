@@ -18,6 +18,15 @@ public sealed record ExportColumnMapping(string SourceName, string? OutputHeader
     /// <summary>Target zone for UTC DateTime or DateTimeOffset values.</summary>
     public TimeZoneInfo? TimeZone { get; init; }
 
+    /// <summary>Optional strict validation of the original source value.</summary>
+    public ColumnSchema? Schema { get; init; }
+
+    internal object? ValidateAndTransform(object? value, bool exists, long rowNumber)
+    {
+        Schema?.Validate(value, exists, rowNumber, SourceName);
+        return Transform(value);
+    }
+
     internal object? Transform(object? value)
     {
         if (ValueConverter is null && Format is null && Culture is null && NullText is null && TimeZone is null)
@@ -53,6 +62,7 @@ internal static class ColumnMappingPlan
             if (map is null || string.IsNullOrWhiteSpace(map.SourceName) ||
                 string.IsNullOrWhiteSpace(map.OutputHeader ?? map.SourceName))
                 throw new ArgumentException("Column mappings require nonempty names.");
+            map.Schema?.ValidateDefinition();
             if (!sources.Add(map.SourceName) || !outputs.Add(map.OutputHeader ?? map.SourceName))
                 throw new ArgumentException("Column mappings require unique sources and output names.");
         }
@@ -81,19 +91,21 @@ public sealed partial class DataExporter
     {
         var mapping = ResolveColumnMappings(options);
         var rows = progress is null ? SelectedRows(options) : TrackedRows(options, progress, token);
-        return mapping is null ? rows : Project(rows, mapping, token);
+        return mapping is null ? rows : Project(rows, mapping, options.RowOffset, token);
 
         static IEnumerable<Dictionary<string, object>> Project(IEnumerable<Dictionary<string, object>> source,
-            ExportColumnMapping[] plan, CancellationToken cancellationToken)
+            ExportColumnMapping[] plan, long offset, CancellationToken cancellationToken)
         {
+            long rowNumber = offset;
             foreach (var row in source)
             {
+                rowNumber++;
                 cancellationToken.ThrowIfCancellationRequested();
                 var projected = new Dictionary<string, object>(plan.Length, StringComparer.Ordinal);
                 foreach (var column in plan)
                 {
-                    row.TryGetValue(column.SourceName, out var value);
-                    projected.Add(column.OutputHeader ?? column.SourceName, column.Transform(value)!);
+                    var exists = row.TryGetValue(column.SourceName, out var value);
+                    projected.Add(column.OutputHeader ?? column.SourceName, column.ValidateAndTransform(value, exists, rowNumber)!);
                 }
                 yield return projected;
             }

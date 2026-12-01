@@ -198,13 +198,15 @@ public sealed partial class DataExporter
         cancellationToken.ThrowIfCancellationRequested();
         if (options.CsvIncludeHeaders && columns.Count > 0)
             await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+        long sourceRow = options.RowOffset;
         foreach (var row in SelectedRows(options))
         {
+            sourceRow++;
             cancellationToken.ThrowIfCancellationRequested();
             var values = columns.Select((key, index) =>
             {
-                row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
+                var exists = row.TryGetValue(key, out var value);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
             });
             await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             progress?.RowWritten();
@@ -250,10 +252,11 @@ public sealed partial class DataExporter
             }
             if (remainingSkip > 0) { remainingSkip--; continue; }
 
+            long sourceRow = options.RowOffset + written + 1;
             var values = columns.Select((key, index) =>
             {
-                row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
+                var exists = row.TryGetValue(key, out var value);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
             });
             await writer.WriteLineAsync(JoinCsv(values, options.CsvDelimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             written++;
@@ -319,8 +322,8 @@ public sealed partial class DataExporter
             var row = _data[start + rowIndex];
             for (var colIndex = 0; colIndex < columns.Count; colIndex++)
             {
-                row.TryGetValue(columns[colIndex], out var value);
-                SetCellValue(worksheet.Cell(rowIndex + firstDataRow, colIndex + 1), options.ColumnMappings is { } mappings ? mappings[colIndex].Transform(value) : value);
+                var exists = row.TryGetValue(columns[colIndex], out var value);
+                SetCellValue(worksheet.Cell(rowIndex + firstDataRow, colIndex + 1), options.ColumnMappings is { } mappings ? mappings[colIndex].ValidateAndTransform(value, exists, (long)start + rowIndex + 1) : value);
             }
             progress?.RowWritten();
         }
@@ -387,12 +390,14 @@ public sealed partial class DataExporter
 
         if (options.CsvIncludeHeaders)
             writer.WriteLine(JoinCsv(OutputHeaders(columns, options).Select(column => CsvValue(column, options.CsvProtectFormulas)), options.CsvDelimiter));
+        long sourceRow = options.RowOffset;
         foreach (var row in SelectedRows(options))
         {
+            sourceRow++;
             var values = columns.Select((key, index) =>
             {
-                row.TryGetValue(key, out var value);
-                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].Transform(value) : value, options.CsvProtectFormulas);
+                var exists = row.TryGetValue(key, out var value);
+                return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow) : value, options.CsvProtectFormulas);
             });
             writer.WriteLine(JoinCsv(values, options.CsvDelimiter));
             progress?.RowWritten();
