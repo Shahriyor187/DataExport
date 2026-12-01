@@ -36,7 +36,14 @@ internal static class SafeFileOutput
             await using (var output = new FileStream(stage, FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, 8192, useAsync: true))
             {
-                await write(output, cancellationToken).ConfigureAwait(false);
+                if (maxOutputBytes is long budget)
+                {
+                    using var bounded = new BoundedOutputStream(output, budget);
+                    await write(bounded, cancellationToken).ConfigureAwait(false);
+                    bounded.EnsureWithinLimit();
+                }
+                else
+                    await write(output, cancellationToken).ConfigureAwait(false);
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 bytes = output.Length;
             }
