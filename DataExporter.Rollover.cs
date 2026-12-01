@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
-using System.Xml.Linq;
 
 namespace DataExportPackage;
 
@@ -176,7 +175,8 @@ public sealed partial class DataExporter
             {
                 token.ThrowIfCancellationRequested();
                 // Serialize once. Byte limits include delimiters, repeated headers and closing framing.
-                byte[] payload = SerializeRolloverRow(row, format, delimiter, options.CsvProtectFormulas);
+                byte[] payload = SerializeRolloverRow(row, format, delimiter, options.CsvProtectFormulas,
+                    Math.Min(limits.MaxBytesPerFile - framing, limits.MaxTotalBytes - framing));
                 long baseBytes = (long)payload.Length + framing;
                 if (baseBytes > limits.MaxBytesPerFile)
                     throw new IOException("A single record cannot fit within the part byte limit.");
@@ -258,24 +258,46 @@ public sealed partial class DataExporter
         }
     }
 
-    private static byte[] SerializeRolloverRow(Dictionary<string, object> row, ExportFormat format, char delimiter, bool protect)
+    private static byte[] SerializeRolloverRow(Dictionary<string, object> row, ExportFormat format,
+        char delimiter, bool protect, long maxPayloadBytes)
     {
         if (format is ExportFormat.Csv or ExportFormat.Tsv)
-            return Utf8WithoutBom.GetBytes(JoinCsv(row.Values.Select(v => CsvValue(v, protect)), delimiter) + "\n");
+        {
+            var line = JoinCsv(row.Values.Select(v => CsvValue(v, protect)), delimiter) + "\n";
+            if (Utf8WithoutBom.GetByteCount(line) > maxPayloadBytes)
+                throw new IOException("A single record cannot fit within the byte limit.");
+            return Utf8WithoutBom.GetBytes(line);
+        }
+
+        // Bound the encoded row buffer while serializing rather than checking only
+        // after a complete byte array has been allocated. Serializer-internal and
+        // source-value allocations are not covered by this logical byte budget.
+        using var buffer = new MemoryStream();
+        using var bounded = new BoundedOutputStream(buffer, maxPayloadBytes);
         if (format == ExportFormat.Xml)
         {
-            var entry = new XElement("entry", row.Select(p => new XElement(
-                XmlConvert.EncodeLocalName(string.IsNullOrEmpty(p.Key) ? "_" : p.Key),
-                FormatValue(p.Value is DBNull ? null : p.Value))));
-            // XElement's normal serialization escapes XML content and rejects invalid characters.
-            return Utf8WithoutBom.GetBytes(entry.ToString(SaveOptions.DisableFormatting));
+            using (var writer = XmlWriter.Create(bounded, new XmlWriterSettings
+            {
+                Encoding = Utf8WithoutBom, OmitXmlDeclaration = true,
+                ConformanceLevel = ConformanceLevel.Fragment, CloseOutput = false,
+                CheckCharacters = true, WriteEndDocumentOnClose = false,
+                NewLineHandling = NewLineHandling.Entitize
+            }))
+            {
+                writer.WriteStartElement("entry");
+                foreach (var pair in row)
+                    writer.WriteElementString(XmlConvert.EncodeLocalName(string.IsNullOrEmpty(pair.Key) ? "_" : pair.Key),
+                        FormatValue(pair.Value is DBNull ? null : pair.Value));
+                writer.WriteEndElement();
+                writer.Flush();
+            }
         }
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(row, CompactJson);
-        if (format == ExportFormat.Ndjson)
+        else
         {
-            Array.Resize(ref bytes, checked(bytes.Length + 1));
-            bytes[^1] = (byte)'\n';
+            JsonSerializer.Serialize(bounded, row, CompactJson);
+            if (format == ExportFormat.Ndjson) bounded.WriteByte((byte)'\n');
         }
-        return bytes;
+        bounded.EnsureWithinLimit();
+        return buffer.ToArray();
     }
 }

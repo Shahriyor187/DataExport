@@ -164,5 +164,54 @@ public sealed class RolloverTests : IDisposable
         Assert.All(result.Parts, p => Assert.Equal("'=Name\n'=masked\n", File.ReadAllText(p.OutputPath)));
     }
 
+
+    [Theory]
+    [InlineData(ExportFormat.Json)]
+    [InlineData(ExportFormat.Ndjson)]
+    [InlineData(ExportFormat.Xml)]
+    [InlineData(ExportFormat.Csv)]
+    public async Task OversizedEncodedRecordDoesNotPublish(ExportFormat format)
+    {
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Name = "small" };
+            await Task.Yield();
+            yield return new { Name = new string('界', 100_000) };
+        }
+        await Assert.ThrowsAnyAsync<IOException>(() => DataExporter.WriteRolloverAsync(Source(), Destination, format,
+            new RolloverOptions { MaxRowsPerFile = 1, MaxBytesPerFile = 128 },
+            new DataExportOptions { Columns = ["Name"] }));
+        Assert.Empty(Directory.GetFileSystemEntries(dir));
+    }
+
+    [Fact]
+    public async Task XmlRolloverPreservesCarriageReturnsAndEscapesMarkup()
+    {
+        const string original = "A<&>\r\nB";
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Text = original };
+            await Task.CompletedTask;
+        }
+        var result = await DataExporter.WriteRolloverAsync(Source(), Destination, ExportFormat.Xml);
+        var doc = XDocument.Load(Assert.Single(result.Parts).OutputPath);
+        Assert.Equal(original, doc.Root!.Element("entry")!.Element("Text")!.Value);
+    }
+
+    [Fact]
+    public async Task FinalProgressFailureDoesNotPublishCompletedParts()
+    {
+        var progress = new ThrowingProgress();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DataExporter.WriteRolloverAsync(Rows(3), Destination,
+            ExportFormat.Json, new RolloverOptions { MaxRowsPerFile = 1 },
+            new DataExportOptions { Progress = progress, ProgressIntervalRows = 100 }));
+        Assert.Empty(Directory.GetFileSystemEntries(dir));
+    }
+
+    private sealed class ThrowingProgress : IProgress<ExportProgress>
+    {
+        public void Report(ExportProgress value) => throw new InvalidOperationException("subscriber failed");
+    }
+
     public void Dispose() => Directory.Delete(dir, true);
 }
