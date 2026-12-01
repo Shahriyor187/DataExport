@@ -1,0 +1,5 @@
+# Phase 3B — configurable Parquet schema (unreleased)
+
+New output kinds Decimal, Date and UtcTimestamp complement the five existing flat kinds. IsNullable defaults to true. Required fields reject null after source validation and converters; ReplaceInvalidCell cannot override this output constraint. Output errors are fatal regardless of source leniency, and staged publication preserves the previous file.
+
+Decimal uses precision 1..28 and scale 0..precision (defaults 18,2), rejects rounding and values outside the declared precision. Date accepts UTC DateTime at midnight only; UtcTimestamp accepts UTC DateTime at exact millisecond resolution. Convert other representations explicitly via ValueConverter. No local timezone inference, truncation, arbitrary-precision decimals, or nested columns. Compression options are dependency default, uncompressed, Snappy, Gzip. Pin remains Parquet.Net 5.6.1. Tests check schema, actual round-trip values and error paths. Independent reader interoperability and latest CI remain release gates. Core dependency graph unchanged.

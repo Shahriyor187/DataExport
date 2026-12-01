@@ -104,5 +104,99 @@ public sealed class ParquetExportTests : IDisposable
         Assert.Equal("original", File.ReadAllText(Destination));
     }
 
+
+    [Theory]
+    [InlineData(ParquetCompression.Default)]
+    [InlineData(ParquetCompression.Uncompressed)]
+    [InlineData(ParquetCompression.Snappy)]
+    [InlineData(ParquetCompression.Gzip)]
+    public async Task LogicalTypesAndRequiredFieldsRoundTrip(ParquetCompression compression)
+    {
+        var date = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var instant = date.AddHours(12).AddMilliseconds(123);
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Id = 7, Amount = 12345.67m, Day = date, Instant = instant };
+            await Task.CompletedTask;
+        }
+        var result = await ParquetExporter.WriteFileAsync(Source(), Destination,
+            [
+                new(new("Id"), ParquetValueKind.Int32) { IsNullable = false },
+                new(new("Amount"), ParquetValueKind.Decimal) { DecimalPrecision = 12, DecimalScale = 2 },
+                new(new("Day"), ParquetValueKind.Date),
+                new(new("Instant"), ParquetValueKind.UtcTimestamp)
+            ], new() { Compression = compression });
+        Assert.Equal(1, result.Summary!.RowsWritten);
+        using var input = File.OpenRead(Destination);
+        using var reader = await ParquetReader.CreateAsync(input);
+        var fields = reader.Schema.GetDataFields();
+        Assert.False(fields[0].IsNullable);
+        var amount = Assert.IsType<Parquet.Schema.DecimalDataField>(fields[1]);
+        Assert.Equal(12, amount.Precision);
+        Assert.Equal(2, amount.Scale);
+        using var group = reader.OpenRowGroupReader(0);
+        Assert.Equal(7, Assert.IsType<int>((await group.ReadColumnAsync(fields[0])).Data.GetValue(0)));
+        Assert.Equal(12345.67m, Assert.IsType<decimal>((await group.ReadColumnAsync(fields[1])).Data.GetValue(0)));
+        Assert.Equal(date.Ticks, Assert.IsType<DateTime>((await group.ReadColumnAsync(fields[2])).Data.GetValue(0)).Ticks);
+        Assert.Equal(instant.Ticks, Assert.IsType<DateTime>((await group.ReadColumnAsync(fields[3])).Data.GetValue(0)).Ticks);
+    }
+
+    [Theory]
+    [InlineData("scale")]
+    [InlineData("precision")]
+    [InlineData("null")]
+    [InlineData("timestamp-kind")]
+    [InlineData("timestamp-resolution")]
+    [InlineData("date-time")]
+    public async Task InvalidOutputConstraintsPreserveDestination(string reason)
+    {
+        File.WriteAllText(Destination, "original");
+        var utc = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        object? value = reason switch
+        {
+            "scale" => 1.234m, "precision" => 1000m, "null" => null,
+            "timestamp-kind" => DateTime.SpecifyKind(utc, DateTimeKind.Unspecified),
+            "timestamp-resolution" => utc.AddTicks(1), _ => utc.AddHours(1)
+        };
+        var kind = reason switch
+        {
+            "scale" or "precision" => ParquetValueKind.Decimal,
+            "null" => ParquetValueKind.String,
+            "date-time" => ParquetValueKind.Date,
+            _ => ParquetValueKind.UtcTimestamp
+        };
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Value = value };
+            await Task.CompletedTask;
+        }
+        await Assert.ThrowsAsync<InvalidDataException>(() => ParquetExporter.WriteFileAsync(Source(), Destination,
+            [new(new("Value"), kind) { IsNullable = false, DecimalPrecision = 5, DecimalScale = 2 }]));
+        Assert.Equal("original", File.ReadAllText(Destination));
+        Assert.Empty(Directory.GetDirectories(dir));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(29, 2)]
+    [InlineData(4, 5)]
+    public async Task InvalidDecimalDefinitionFailsEvenOnEmptySource(int precision, int scale)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(async () => await ParquetExporter.WriteFileAsync(Rows(0), Destination,
+            [new(new("Id"), ParquetValueKind.Decimal) { DecimalPrecision = precision, DecimalScale = scale }]));
+        Assert.False(File.Exists(Destination));
+    }
+
+    [Fact]
+    public async Task SourceReplacementCannotViolateRequiredOutput()
+    {
+        var report = new SchemaValidationReport(SchemaValidationMode.ReplaceInvalidCell);
+        await Assert.ThrowsAsync<InvalidDataException>(() => ParquetExporter.WriteFileAsync(Rows(), Destination,
+            [new(new("Id") { Schema = new() { Minimum = 1 } }, ParquetValueKind.Int32) { IsNullable = false }],
+            options: new() { ValidationReport = report }));
+        Assert.Equal(1, report.InvalidCells);
+        Assert.False(File.Exists(Destination));
+    }
+
     public void Dispose() => Directory.Delete(dir, true);
 }

@@ -9,14 +9,26 @@ using Parquet.Schema;
 namespace DataExportPackage.ParquetExport;
 
 /// <summary>Supported flat nullable Parquet columns. No implicit numeric or text coercion.</summary>
-public enum ParquetValueKind { Int32, Int64, Double, Boolean, String }
+public enum ParquetValueKind { Int32, Int64, Double, Boolean, String, Decimal, Date, UtcTimestamp }
+
+/// <summary>Explicit compression selection. Default preserves the dependency's default.</summary>
+public enum ParquetCompression { Default, Uncompressed, Snappy, Gzip }
 
 /// <summary>Explicit output type and existing source mapping policy.</summary>
-public sealed record ParquetExportColumn(ExportColumnMapping Mapping, ParquetValueKind Kind);
+public sealed record ParquetExportColumn(ExportColumnMapping Mapping, ParquetValueKind Kind)
+{
+    /// <summary>Whether the output field permits null after source validation and transformation.</summary>
+    public bool IsNullable { get; init; } = true;
+    /// <summary>Decimal precision, 1 through 28. Used only for Decimal fields.</summary>
+    public int DecimalPrecision { get; init; } = 18;
+    /// <summary>Decimal fractional digits. Values requiring rounding are rejected.</summary>
+    public int DecimalScale { get; init; } = 2;
+}
 
 /// <summary>Limits for one Parquet export. Row group bounds are not process memory guarantees.</summary>
 public sealed class ParquetExportOptions
 {
+    public ParquetCompression Compression { get; init; }
     public int RowGroupSize { get; init; } = 10_000;
     public int MaxRowGroups { get; init; } = 10_000;
     public long MaxRowGroupCells { get; init; } = 1_000_000;
@@ -96,11 +108,12 @@ public static class ParquetExporter
             limits.MaxRowGroupCells <= 0 || limits.MaxRowGroupTextBytes <= 0 ||
             columns.Count == 0 || (long)columns.Count * limits.RowGroupSize > limits.MaxRowGroupCells)
             throw new ArgumentException("Invalid row group limits or column count.");
+        if (!Enum.IsDefined(limits.Compression)) throw new ArgumentOutOfRangeException(nameof(limits));
         var specifications = columns.ToArray();
         var maps = ColumnMappingPlan.Create(specifications.Select(c => c?.Mapping ?? throw new ArgumentException("Invalid column.")).ToArray())
             .Select(m => m with { Culture = m.Culture is null ? null :
                 System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
-        var fields = maps.Select((m, i) => CreateField(m.OutputHeader ?? m.SourceName, specifications[i].Kind)).ToArray();
+        var fields = maps.Select((m, i) => CreateField(m.OutputHeader ?? m.SourceName, specifications[i])).ToArray();
         var schema = new ParquetSchema(fields);
         var capture = new OperationCapture(options.Progress, options.ValidationReport, ExportFormat.Parquet);
         var progress = ExportProgressTracker.Create(capture, options.ProgressIntervalRows,
@@ -112,6 +125,14 @@ public static class ParquetExporter
             using var borrowed = new BoundedOutputStream(output, long.MaxValue);
             using (var writer = await ParquetWriter.CreateAsync(schema, borrowed, cancellationToken: ct).ConfigureAwait(false))
             {
+                if (limits.Compression != ParquetCompression.Default)
+                    writer.CompressionMethod = limits.Compression switch
+                    {
+                        ParquetCompression.Uncompressed => CompressionMethod.None,
+                        ParquetCompression.Snappy => CompressionMethod.Snappy,
+                        ParquetCompression.Gzip => CompressionMethod.Gzip,
+                        _ => throw new ArgumentOutOfRangeException(nameof(limits))
+                    };
                 var group = new List<object?[]>(Math.Min(limits.RowGroupSize, 1024));
                 int groups = 0;
                 long textBytes = 0, skipped = 0, selected = 0;
@@ -135,7 +156,7 @@ public static class ParquetExporter
                             for (int i = 0; i < values.Length; i++)
                             {
                                 if (values[i] is DBNull) values[i] = null;
-                                ValidateType(values[i], specifications[i].Kind, rowNumber, fields[i].Name);
+                                ValidateType(values[i], specifications[i], rowNumber, fields[i].Name);
                                 if (values[i] is string text) rowText = checked(rowText + Encoding.UTF8.GetByteCount(text));
                             }
                             if (rowText > limits.MaxRowGroupTextBytes)
@@ -159,7 +180,7 @@ public static class ParquetExporter
                         for (int i = 0; i < fields.Length; i++)
                         {
                             ct.ThrowIfCancellationRequested();
-                            var data = ColumnData(group, i, specifications[i].Kind);
+                            var data = ColumnData(group, i, specifications[i]);
                             await rowGroup.WriteColumnAsync(new DataColumn(fields[i], data), ct).ConfigureAwait(false);
                         }
                     }
@@ -174,38 +195,65 @@ public static class ParquetExporter
         }, token, capture.Snapshot);
     }
 
-    private static DataField CreateField(string name, ParquetValueKind kind) => kind switch
+    private static DataField CreateField(string name, ParquetExportColumn column)
     {
-        ParquetValueKind.Int32 => new DataField<int?>(name),
-        ParquetValueKind.Int64 => new DataField<long?>(name),
-        ParquetValueKind.Double => new DataField<double?>(name),
-        ParquetValueKind.Boolean => new DataField<bool?>(name),
-        ParquetValueKind.String => new DataField(name, typeof(string), isNullable: true),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
-    };
+        if (column.Kind == ParquetValueKind.Decimal &&
+            (column.DecimalPrecision is < 1 or > 28 || column.DecimalScale < 0 ||
+             column.DecimalScale > column.DecimalPrecision))
+            throw new ArgumentException("Decimal precision must be 1..28 and scale 0..precision.", nameof(column));
+        return column.Kind switch
+        {
+            ParquetValueKind.Int32 => new DataField(name, typeof(int), isNullable: column.IsNullable),
+            ParquetValueKind.Int64 => new DataField(name, typeof(long), isNullable: column.IsNullable),
+            ParquetValueKind.Double => new DataField(name, typeof(double), isNullable: column.IsNullable),
+            ParquetValueKind.Boolean => new DataField(name, typeof(bool), isNullable: column.IsNullable),
+            ParquetValueKind.String => new DataField(name, typeof(string), isNullable: column.IsNullable),
+            ParquetValueKind.Decimal => new DecimalDataField(name, column.DecimalPrecision, column.DecimalScale, isNullable: column.IsNullable),
+            ParquetValueKind.Date => new DateTimeDataField(name, DateTimeFormat.Date, isNullable: column.IsNullable),
+            ParquetValueKind.UtcTimestamp => new DateTimeDataField(name, DateTimeFormat.DateAndTime, isNullable: column.IsNullable),
+            _ => throw new ArgumentOutOfRangeException(nameof(column))
+        };
+    }
 
-    private static void ValidateType(object? value, ParquetValueKind kind, long row, string name)
+    private static bool FitsDecimal(decimal value, ParquetExportColumn column)
     {
-        if (value is null) return;
-        bool valid = kind switch
+        if (decimal.Round(value, column.DecimalScale) != value) return false;
+        decimal bound = 1;
+        for (int i = 0; i < column.DecimalPrecision - column.DecimalScale; i++) bound *= 10;
+        return value > -bound && value < bound;
+    }
+
+    private static void ValidateType(object? value, ParquetExportColumn column, long row, string name)
+    {
+        if (value is null && column.IsNullable) return;
+        bool valid = column.Kind switch
         {
             ParquetValueKind.Int32 => value is int,
             ParquetValueKind.Int64 => value is long,
             ParquetValueKind.Double => value is double d && double.IsFinite(d),
             ParquetValueKind.Boolean => value is bool,
             ParquetValueKind.String => value is string,
+            ParquetValueKind.Decimal => value is decimal number && FitsDecimal(number, column),
+            ParquetValueKind.Date => value is DateTime date && date.Kind == DateTimeKind.Utc && date.TimeOfDay == TimeSpan.Zero,
+            ParquetValueKind.UtcTimestamp => value is DateTime instant && instant.Kind == DateTimeKind.Utc &&
+                instant.Ticks % TimeSpan.TicksPerMillisecond == 0,
             _ => false
         };
-        if (!valid) throw new InvalidDataException($"Parquet output type mismatch at row {row}, column '{name}'.");
+        if (!valid) throw new InvalidDataException($"Parquet output constraint failed at row {row}, column '{name}'.");
     }
 
-    private static Array ColumnData(List<object?[]> rows, int i, ParquetValueKind kind) => kind switch
+    private static Array Values<T>(List<object?[]> rows, int i, bool nullable) where T : struct =>
+        nullable ? rows.Select(r => (T?)r[i]).ToArray() : rows.Select(r => (T)r[i]!).ToArray();
+
+    private static Array ColumnData(List<object?[]> rows, int i, ParquetExportColumn column) => column.Kind switch
     {
-        ParquetValueKind.Int32 => rows.Select(r => (int?)r[i]).ToArray(),
-        ParquetValueKind.Int64 => rows.Select(r => (long?)r[i]).ToArray(),
-        ParquetValueKind.Double => rows.Select(r => (double?)r[i]).ToArray(),
-        ParquetValueKind.Boolean => rows.Select(r => (bool?)r[i]).ToArray(),
+        ParquetValueKind.Int32 => Values<int>(rows, i, column.IsNullable),
+        ParquetValueKind.Int64 => Values<long>(rows, i, column.IsNullable),
+        ParquetValueKind.Double => Values<double>(rows, i, column.IsNullable),
+        ParquetValueKind.Boolean => Values<bool>(rows, i, column.IsNullable),
+        ParquetValueKind.Decimal => Values<decimal>(rows, i, column.IsNullable),
+        ParquetValueKind.Date or ParquetValueKind.UtcTimestamp => Values<DateTime>(rows, i, column.IsNullable),
         ParquetValueKind.String => rows.Select(r => (string?)r[i]).ToArray(),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        _ => throw new ArgumentOutOfRangeException(nameof(column))
     };
 }
