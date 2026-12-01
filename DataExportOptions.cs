@@ -14,7 +14,9 @@ public enum ExportFormat
     /// <summary>Excel Open XML workbook.</summary>
     Excel,
     /// <summary>Tab-separated values.</summary>
-    Tsv
+    Tsv,
+    /// <summary>Newline-delimited JSON (one compact object per line).</summary>
+    Ndjson
 }
 
 /// <summary>Optional export settings. The existing file-based methods remain available.</summary>
