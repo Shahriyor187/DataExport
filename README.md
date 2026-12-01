@@ -7,7 +7,42 @@
 Export C# objects, dictionaries and DataTables to JSON, XML, CSV, TSV and XLSX; stream async records and database results without materializing the full dataset. Version 2.1.0 includes dedicated TSV exports, database-to-CSV/TSV streaming, row windows and progress reporting.
 
 
-> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/DataExport/2.1.0). All features described below are available in v2.1.0. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/DataExport/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
+> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/DataExport/2.1.0). The released features below are available in v2.1.0; the separately marked Phase 1 preview section is unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/DataExport/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
+
+## Phase 1 production export pipeline (unreleased preview)
+
+The following APIs are present on the Phase 1 development branch and **are not yet available in the published v2.1.0 package**.
+
+```csharp
+using DataExportPackage;
+using System.Globalization;
+
+var report = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 100);
+var options = new DataExportOptions
+{
+    ColumnMappings = [
+        new("Score", "Points") {
+            Schema = new ColumnSchema { Required = true, AllowNull = false, ExpectedType = typeof(int), Minimum = 0, Maximum = 1600 }
+        },
+        new("Amount") { Format = "F2", Culture = CultureInfo.InvariantCulture },
+        new("Email") { ValueConverter = _ => "[redacted]" }
+    ],
+    ValidationReport = report
+};
+var result = await DataExporter.FromObjects(records).ExportFileAsync(
+    "report.csv", ExportFormat.Csv, options, maxOutputBytes: 10 * 1024 * 1024);
+Console.WriteLine(result.Summary!.RowsWritten);
+```
+
+- Safe-file APIs stage output before publication; existing destinations survive failures before rename.
+- Use `WriteDelimitedFileAsync` and `WriteExcelFileAsync` for async records or database readers.
+- Mapping selects, orders and renames fields. Validation precedes each cell's transformation. Strict is default; replacement and row skipping are explicit opt-ins.
+- A successful result contains output bytes, duration and operation-specific row counts and bounded warnings. A supplied report may also accumulate partial observations from failed operations.
+- Explicit .NET formatting creates text; native types remain native when no formatting is applied. Callbacks must be trusted and side-effect-free; valid cells in discarded rows may still invoke converters.
+- Use an application-controlled destination directory. Output budgets bound the staging file, not all process memory or renderer scratch storage. Rename is not a crash-durability guarantee. Concurrent writers to one destination are not coordinated.
+
+See the [Phase 1 acceptance checklist](docs/PHASE_1H_ACCEPTANCE.md) and [operation summaries](docs/PHASE_1G_OPERATION_SUMMARIES.md).
+
 
 ## Requirements
 

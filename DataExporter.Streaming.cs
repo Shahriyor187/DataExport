@@ -23,7 +23,8 @@ public sealed class StreamingExcelOptions
     public IReadOnlyList<string>? Columns { get; set; }
 
     /// <summary>Explicit ordered source names and aliases. Cannot be combined with Columns or ColumnHeaders.</summary>
-    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExportColumnMapping>? columnMappings;
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
@@ -34,6 +35,12 @@ public sealed class StreamingExcelOptions
         var copy = (StreamingExcelOptions)MemberwiseClone();
         copy.progress = capture;
         copy.validationReport = capture.Report;
+        copy.Columns = Columns?.ToArray();
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
+        copy.ColumnHeaders = ColumnHeaders is Dictionary<string, string> headers
+            ? new Dictionary<string, string>(headers, headers.Comparer)
+            : ColumnHeaders;
         return copy;
     }
 

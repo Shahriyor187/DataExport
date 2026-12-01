@@ -37,7 +37,8 @@ public sealed class DataExportOptions
     public IReadOnlyList<string>? Columns { get; set; }
 
     /// <summary>Explicit source columns in output order, with optional aliases. Cannot be combined with Columns.</summary>
-    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExportColumnMapping>? columnMappings;
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
@@ -48,6 +49,9 @@ public sealed class DataExportOptions
         var copy = (DataExportOptions)MemberwiseClone();
         copy.progress = capture;
         copy.validationReport = capture.Report;
+        copy.Columns = Columns?.ToArray();
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
         return copy;
     }
 
