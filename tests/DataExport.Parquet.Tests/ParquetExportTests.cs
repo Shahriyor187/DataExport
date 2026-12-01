@@ -131,7 +131,7 @@ public sealed class ParquetExportTests : IDisposable
         using var reader = await ParquetReader.CreateAsync(input);
         var fields = reader.Schema.GetDataFields();
         Assert.False(fields[0].IsNullable);
-        var amount = Assert.IsType<Parquet.Schema.DecimalDataField>(fields[1]);
+        var amount = Assert.IsType<global::Parquet.Schema.DecimalDataField>(fields[1]);
         Assert.Equal(12, amount.Precision);
         Assert.Equal(2, amount.Scale);
         using var group = reader.OpenRowGroupReader(0);
