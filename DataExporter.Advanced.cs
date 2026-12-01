@@ -128,7 +128,7 @@ public sealed partial class DataExporter
                 break;
             }
             case ExportFormat.Ndjson:
-                await WriteJsonRecordsAsync(BufferedJsonSource(), output, ExportFormat.Ndjson, options, cancellationToken).ConfigureAwait(false);
+                await WriteStructuredRecordsAsync(BufferedJsonSource(), output, ExportFormat.Ndjson, options, cancellationToken).ConfigureAwait(false);
                 break;
             case ExportFormat.Xml:
             {

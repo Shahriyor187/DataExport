@@ -362,3 +362,7 @@ MIT. See [LICENSE](LICENSE).
 ## Additional v2.1 performance checks
 
 Run `dotnet run -c Release --project benchmarks/DataExport.Benchmarks -- --delimited-stress csv 1000000` (or `tsv`) to generate and verify every record in a synthetic large export. Run the same project with `--progress` to compare enabled and disabled CSV progress. See [v2.1.0 release notes](https://github.com/Shahriyor187/DataExport/blob/master/docs/RELEASE_V2_1_NOTES.md). These are workload-specific measurements, not guarantees.
+
+## Forward-only structured exports (Phase 2 preview, unreleased)
+
+`WriteJsonAsync`, `WriteNdjsonAsync`, and `WriteXmlAsync` accept asynchronous records or a database reader. Use `WriteJsonFileAsync` or `WriteXmlFileAsync` for staged publication, byte limits and operation summaries. See [JSON/NDJSON streaming](docs/PHASE_2A_JSON_STREAMING.md) and [XML streaming](docs/PHASE_2B_XML_STREAMING.md). These APIs are not part of published v2.1.0.

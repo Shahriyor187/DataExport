@@ -15,22 +15,22 @@ public sealed partial class DataExporter
     /// <summary>Streams a JSON array of objects or NDJSON from asynchronous records. The caller owns the output.</summary>
     public static Task WriteJsonAsync<T>(IAsyncEnumerable<T> records, Stream output,
         DataExportOptions? options = null, CancellationToken cancellationToken = default) =>
-        WriteJsonRecordsAsync(records, output, ExportFormat.Json, options, cancellationToken);
+        WriteStructuredRecordsAsync(records, output, ExportFormat.Json, options, cancellationToken);
 
     /// <summary>Streams compact newline-delimited JSON from asynchronous records, using UTF-8 without BOM.</summary>
     public static Task WriteNdjsonAsync<T>(IAsyncEnumerable<T> records, Stream output,
         DataExportOptions? options = null, CancellationToken cancellationToken = default) =>
-        WriteJsonRecordsAsync(records, output, ExportFormat.Ndjson, options, cancellationToken);
+        WriteStructuredRecordsAsync(records, output, ExportFormat.Ndjson, options, cancellationToken);
 
     /// <summary>Streams the current database result set as a JSON array. Reader and output remain caller-owned.</summary>
     public static Task WriteJsonAsync(DbDataReader reader, Stream output,
         DataExportOptions? options = null, CancellationToken cancellationToken = default) =>
-        WriteDatabaseJsonAsync(reader, output, ExportFormat.Json, options, cancellationToken);
+        WriteDatabaseStructuredAsync(reader, output, ExportFormat.Json, options, cancellationToken);
 
     /// <summary>Streams the current database result set as NDJSON. Reader and output remain caller-owned.</summary>
     public static Task WriteNdjsonAsync(DbDataReader reader, Stream output,
         DataExportOptions? options = null, CancellationToken cancellationToken = default) =>
-        WriteDatabaseJsonAsync(reader, output, ExportFormat.Ndjson, options, cancellationToken);
+        WriteDatabaseStructuredAsync(reader, output, ExportFormat.Ndjson, options, cancellationToken);
 
     /// <summary>Writes a staged JSON or NDJSON file from async records with an optional byte budget.</summary>
     public static Task<ExportFileResult> WriteJsonFileAsync<T>(IAsyncEnumerable<T> records, string outputFile,
@@ -43,7 +43,7 @@ public sealed partial class DataExporter
         var capture = new OperationCapture(options.Progress, options.ValidationReport, format);
         options = options.WithOperationCapture(capture);
         return SafeFileOutput.WriteAsync(outputFile, maxOutputBytes,
-            (output, token) => WriteJsonRecordsAsync(records, output, format, options, token),
+            (output, token) => WriteStructuredRecordsAsync(records, output, format, options, token),
             cancellationToken, capture.Snapshot);
     }
 
@@ -58,7 +58,7 @@ public sealed partial class DataExporter
         var capture = new OperationCapture(options.Progress, options.ValidationReport, format);
         options = options.WithOperationCapture(capture);
         return SafeFileOutput.WriteAsync(outputFile, maxOutputBytes,
-            (output, token) => WriteDatabaseJsonAsync(reader, output, format, options, token),
+            (output, token) => WriteDatabaseStructuredAsync(reader, output, format, options, token),
             cancellationToken, capture.Snapshot);
     }
 
@@ -67,13 +67,13 @@ public sealed partial class DataExporter
     {
         ValidateFilePath(filePath);
         options ??= new DataExportOptions();
-        var plan = JsonProjection(options);
+        var plan = StructuredProjection(options);
         var progress = BufferedProgress(options);
         var (start, count) = RowWindow(options);
         using var output = File.Create(filePath);
         for (int i = 0; i < count; i++)
         {
-            var row = ProjectJsonRow(_data[start + i], plan, options.ValidationReport, (long)start + i + 1);
+            var row = ProjectStructuredRow(_data[start + i], plan, options.ValidationReport, (long)start + i + 1);
             if (row is null) continue;
             JsonSerializer.Serialize(output, row, CompactJson);
             output.Write(JsonNewline);
@@ -89,7 +89,7 @@ public sealed partial class DataExporter
             throw new ArgumentOutOfRangeException(nameof(format));
     }
 
-    private static ExportColumnMapping[]? JsonProjection(DataExportOptions options)
+    private static ExportColumnMapping[]? StructuredProjection(DataExportOptions options)
     {
         var mapping = ResolveColumnMappings(options);
         if (mapping is not null) return mapping;
@@ -100,7 +100,7 @@ public sealed partial class DataExporter
         return columns.Select(name => new ExportColumnMapping(name)).ToArray();
     }
 
-    private static Dictionary<string, object>? ProjectJsonRow(Dictionary<string, object> source,
+    private static Dictionary<string, object>? ProjectStructuredRow(Dictionary<string, object> source,
         ExportColumnMapping[]? plan, SchemaValidationReport? report, long rowNumber)
     {
         if (plan is null) return source;
@@ -115,12 +115,12 @@ public sealed partial class DataExporter
         return report?.ShouldSkip(invalid) == true ? null : result;
     }
 
-    private static async Task WriteJsonRecordsAsync<T>(IAsyncEnumerable<T> records, Stream output,
+    private static async Task WriteStructuredRecordsAsync<T>(IAsyncEnumerable<T> records, Stream output,
         ExportFormat format, DataExportOptions? options, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(records);
         options ??= new DataExportOptions();
-        var plan = JsonProjection(options);
+        var plan = StructuredProjection(options);
         async IAsyncEnumerable<Dictionary<string, object>> Selected([EnumeratorCancellation] CancellationToken ct)
         {
             long skipped = 0, selected = 0;
@@ -132,22 +132,22 @@ public sealed partial class DataExporter
                 if (record is null) throw new ArgumentException("Records must not contain null objects.", nameof(records));
                 var source = ObjectToRow(record);
                 selected++;
-                var row = ProjectJsonRow(source, plan, options.ValidationReport, checked(options.RowOffset + selected));
+                var row = ProjectStructuredRow(source, plan, options.ValidationReport, checked(options.RowOffset + selected));
                 if (row is not null) yield return row;
                 if (options.MaxRows is long limit && selected >= limit) yield break;
             }
         }
-        await WriteJsonCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
+        await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
     }
 
-    private static async Task WriteDatabaseJsonAsync(DbDataReader reader, Stream output, ExportFormat format,
+    private static async Task WriteDatabaseStructuredAsync(DbDataReader reader, Stream output, ExportFormat format,
         DataExportOptions? options, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(reader);
         if (reader.IsClosed) throw new InvalidOperationException("Database reader is closed.");
         options ??= new DataExportOptions();
-        var plan = JsonProjection(options);
+        var plan = StructuredProjection(options);
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty.", nameof(reader));
@@ -181,12 +181,18 @@ public sealed partial class DataExporter
                     source.Add(names[index], isNull ? null! : reader.GetValue(index));
                 }
                 selected++;
-                var row = ProjectJsonRow(source, plan, options.ValidationReport, checked(options.RowOffset + selected));
+                var row = ProjectStructuredRow(source, plan, options.ValidationReport, checked(options.RowOffset + selected));
                 if (row is not null) yield return row;
             }
         }
-        await WriteJsonCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
+        await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
     }
+
+    private static Task WriteStructuredCoreAsync(IAsyncEnumerable<Dictionary<string, object>> rows,
+        Stream output, ExportFormat format, DataExportOptions options, CancellationToken token) =>
+        format == ExportFormat.Xml
+            ? WriteXmlCoreAsync(rows, output, options, token)
+            : WriteJsonCoreAsync(rows, output, format, options, token);
 
     private static async Task WriteJsonCoreAsync(IAsyncEnumerable<Dictionary<string, object>> rows,
         Stream output, ExportFormat format, DataExportOptions options, CancellationToken token)
