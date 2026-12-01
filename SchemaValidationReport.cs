@@ -23,6 +23,7 @@ public sealed class SchemaValidationReport
     private readonly object gate = new();
     private readonly List<SchemaWarning> warnings = new();
     private long invalidCells, skippedRows;
+    private SchemaValidationReport? parent;
 
     /// <summary>Create a report with at most 10,000 stored warnings; zero retains counters only.</summary>
     public SchemaValidationReport(SchemaValidationMode mode = SchemaValidationMode.Strict, int maxWarnings = 100)
@@ -46,6 +47,9 @@ public sealed class SchemaValidationReport
     /// <summary>A snapshot of stored warnings in encounter order.</summary>
     public IReadOnlyList<SchemaWarning> Warnings { get { lock (gate) return warnings.ToArray(); } }
 
+    internal static SchemaValidationReport ForOperation(SchemaValidationReport? parent) =>
+        new(parent?.Mode ?? SchemaValidationMode.Strict, parent?.MaxWarnings ?? 100) { parent = parent };
+
     internal void Record(SchemaErrorCode code, long row, string column)
     {
         lock (gate)
@@ -53,12 +57,14 @@ public sealed class SchemaValidationReport
             invalidCells++;
             if (warnings.Count < MaxWarnings) warnings.Add(new(code, row, column));
         }
+        parent?.Record(code, row, column);
     }
 
     internal bool ShouldSkip(bool invalid)
     {
         if (!invalid || Mode != SchemaValidationMode.SkipInvalidRow) return false;
         lock (gate) skippedRows++;
+        parent?.ShouldSkip(true);
         return true;
     }
 }

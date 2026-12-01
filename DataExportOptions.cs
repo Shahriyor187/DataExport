@@ -21,7 +21,8 @@ public enum ExportFormat
 public sealed class DataExportOptions
 {
     /// <summary>Optional row progress notifications. Await the export itself to determine success.</summary>
-    public IProgress<ExportProgress>? Progress { get; init; }
+    public IProgress<ExportProgress>? Progress { get => progress; init => progress = value; }
+    private IProgress<ExportProgress>? progress;
     /// <summary>Number of data rows between progress notifications.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
     /// <summary>Optional estimated number of output data rows for streaming sources, after row selection.</summary>
@@ -39,7 +40,16 @@ public sealed class DataExportOptions
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get; init; }
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
-    public SchemaValidationReport? ValidationReport { get; init; }
+    public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
+    private SchemaValidationReport? validationReport;
+
+    internal DataExportOptions WithOperationCapture(OperationCapture capture)
+    {
+        var copy = (DataExportOptions)MemberwiseClone();
+        copy.progress = capture;
+        copy.validationReport = capture.Report;
+        return copy;
+    }
 
 
     /// <summary>Field separator for CSV; comma by default.</summary>
