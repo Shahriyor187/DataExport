@@ -10,3 +10,5 @@ Release gates:
 - Do not merge or publish until the latest checks pass and release version is selected.
 - No claim of fuzzing, mutation coverage, process-wide memory quota, filesystem crash durability, or multi-writer transaction isolation.
 - Explicitly preserve legacy API behavior; no shared NuGet dependency. JSON/XML buffered paths and full streaming expansion remain Phase 2 work.
+
+Additional gate: CI packs a temporary 2.2.0-preview.1 candidate against published 2.1.0 for API compatibility, without publishing or changing project version. Packed consumer exercises projection, schema filtering, masking, summaries and size-limit failure preservation on both frameworks.
