@@ -102,6 +102,9 @@ public sealed partial class DataExporter
             case ExportFormat.Tsv:
                 exporter.ToTsv(filePath, options);
                 break;
+            case ExportFormat.Html:
+                exporter.ExportFileAsync(filePath, format, options).GetAwaiter().GetResult();
+                break;
             case ExportFormat.Excel:
                 exporter.ToExcel(filePath, options);
                 break;
@@ -127,6 +130,9 @@ public sealed partial class DataExporter
                 progress?.Finish();
                 break;
             }
+            case ExportFormat.Html:
+                await WriteBufferedHtmlAsync(output, options, cancellationToken).ConfigureAwait(false);
+                break;
             case ExportFormat.Ndjson:
                 await WriteStructuredRecordsAsync(BufferedJsonSource(), output, ExportFormat.Ndjson, options, cancellationToken).ConfigureAwait(false);
                 break;

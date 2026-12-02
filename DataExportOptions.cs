@@ -18,7 +18,9 @@ public enum ExportFormat
     /// <summary>Newline-delimited JSON (one compact object per line).</summary>
     Ndjson,
     /// <summary>Apache Parquet, written using the optional Parquet extension rather than the core format dispatcher.</summary>
-    Parquet
+    Parquet,
+    /// <summary>Standalone HTML report.</summary>
+    Html
 }
 
 /// <summary>Optional export settings. The existing file-based methods remain available.</summary>
@@ -46,6 +48,8 @@ public sealed class DataExportOptions
 
     /// <summary>Interpret dotted output names as nested JSON objects. Other formats are unaffected.</summary>
     public bool JsonNestDottedNames { get; init; }
+    /// <summary>Optional standalone HTML report appearance.</summary>
+    public HtmlReportOptions? HtmlReport { get; init; }
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
