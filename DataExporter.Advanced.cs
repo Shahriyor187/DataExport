@@ -218,7 +218,8 @@ public sealed partial class DataExporter
             bool invalid = false;
             var values = columns.Select((key, index) =>
             {
-                var exists = row.TryGetValue(key, out var value);
+                var exists = options.ColumnMappings is { } selectedMappings
+                    ? selectedMappings[index].TryRead(row, out var value) : row.TryGetValue(key, out value);
                 return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
             var line = JoinCsv(values, options.CsvDelimiter);
@@ -271,7 +272,8 @@ public sealed partial class DataExporter
             bool invalid = false;
             var values = columns.Select((key, index) =>
             {
-                var exists = row.TryGetValue(key, out var value);
+                var exists = options.ColumnMappings is { } selectedMappings
+                    ? selectedMappings[index].TryRead(row, out var value) : row.TryGetValue(key, out value);
                 return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
             var line = JoinCsv(values, options.CsvDelimiter);
@@ -345,7 +347,8 @@ public sealed partial class DataExporter
             bool invalid = false;
             for (var colIndex = 0; colIndex < columns.Count; colIndex++)
             {
-                var exists = row.TryGetValue(columns[colIndex], out var value);
+                var exists = options.ColumnMappings is { } selectedMappings
+                    ? selectedMappings[colIndex].TryRead(row, out var value) : row.TryGetValue(columns[colIndex], out value);
                 mappedValues[colIndex] = options.ColumnMappings is { } mappings ? mappings[colIndex].ValidateAndTransform(value, exists, (long)start + rowIndex + 1, options.ValidationReport, ref invalid) : value;
             }
             if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
@@ -424,7 +427,8 @@ public sealed partial class DataExporter
             bool invalid = false;
             var values = columns.Select((key, index) =>
             {
-                var exists = row.TryGetValue(key, out var value);
+                var exists = options.ColumnMappings is { } selectedMappings
+                    ? selectedMappings[index].TryRead(row, out var value) : row.TryGetValue(key, out value);
                 return CsvValue(options.ColumnMappings is { } mappings ? mappings[index].ValidateAndTransform(value, exists, sourceRow, options.ValidationReport, ref invalid) : value, options.CsvProtectFormulas);
             });
             var line = JoinCsv(values, options.CsvDelimiter);

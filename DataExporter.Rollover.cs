@@ -77,6 +77,7 @@ public sealed partial class DataExporter
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty.", nameof(reader));
         var plan = StructuredProjection(options) ?? names.Select(n => new ExportColumnMapping(n)).ToArray();
+        NestedSourcePath.RejectDatabaseMappings(plan);
         var nameSet = new HashSet<string>(names, StringComparer.Ordinal);
         foreach (var mapping in plan)
             if (!nameSet.Contains(mapping.SourceName))

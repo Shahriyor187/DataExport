@@ -7,6 +7,13 @@ namespace DataExportPackage;
 /// <param name="OutputHeader">Output name; null preserves the source name.</param>
 public sealed record ExportColumnMapping(string SourceName, string? OutputHeader = null)
 {
+    /// <summary>Opt in to a dot-separated, case-sensitive source property/key path.
+    /// The default treats SourceName as a literal column name.</summary>
+    public bool UseNestedPath { get; init; }
+
+    internal bool TryRead(IReadOnlyDictionary<string, object?> row, out object? value) =>
+        UseNestedPath ? NestedSourcePath.TryRead(row, SourceName, out value) : row.TryGetValue(SourceName, out value);
+
     /// <summary>Optional synchronous transformation, including null. Exceptions propagate.</summary>
     public Func<object?, object?>? ValueConverter { get; init; }
     /// <summary>Explicit .NET format string; produces text in every format.</summary>
@@ -67,6 +74,7 @@ internal static class ColumnMappingPlan
             if (map is null || string.IsNullOrWhiteSpace(map.SourceName) ||
                 string.IsNullOrWhiteSpace(map.OutputHeader ?? map.SourceName))
                 throw new ArgumentException("Column mappings require nonempty names.");
+            if (map.UseNestedPath) NestedSourcePath.Validate(map.SourceName);
             map.Schema?.ValidateDefinition();
             if (!sources.Add(map.SourceName) || !outputs.Add(map.OutputHeader ?? map.SourceName))
                 throw new ArgumentException("Column mappings require unique sources and output names.");
@@ -111,7 +119,7 @@ public sealed partial class DataExporter
                 var projected = new Dictionary<string, object>(plan.Length, StringComparer.Ordinal);
                 foreach (var column in plan)
                 {
-                    var exists = row.TryGetValue(column.SourceName, out var value);
+                    var exists = column.TryRead(row, out var value);
                     projected.Add(column.OutputHeader ?? column.SourceName, column.ValidateAndTransform(value, exists, rowNumber, report, ref invalid)!);
                 }
                 if (report?.ShouldSkip(invalid) == true) continue;

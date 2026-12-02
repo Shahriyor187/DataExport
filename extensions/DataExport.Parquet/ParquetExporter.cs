@@ -54,6 +54,7 @@ public static class ParquetExporter
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(columns);
         if (reader.IsClosed) throw new InvalidOperationException("Database reader is closed.");
+        NestedSourcePath.RejectDatabaseMappings(columns.Select(c => c?.Mapping ?? throw new ArgumentException("Invalid column.")).ToArray());
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty.", nameof(reader));
@@ -147,7 +148,7 @@ public static class ParquetExporter
                         for (int i = 0; i < maps.Length; i++)
                         {
                             ct.ThrowIfCancellationRequested();
-                            bool exists = record.TryGetValue(maps[i].SourceName, out var raw);
+                            bool exists = maps[i].TryRead(record, out var raw);
                             values[i] = maps[i].ValidateAndTransform(raw, exists, rowNumber, capture.Report, ref invalid);
                         }
                         if (!capture.Report.ShouldSkip(invalid))

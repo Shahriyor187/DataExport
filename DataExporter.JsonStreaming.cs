@@ -108,7 +108,7 @@ public sealed partial class DataExporter
         var result = new Dictionary<string, object>(plan.Length, StringComparer.Ordinal);
         foreach (var mapping in plan)
         {
-            var exists = source.TryGetValue(mapping.SourceName, out var value);
+            var exists = mapping.TryRead(source, out var value);
             result.Add(mapping.OutputHeader ?? mapping.SourceName,
                 mapping.ValidateAndTransform(value, exists, rowNumber, report, ref invalid)!);
         }
@@ -148,6 +148,7 @@ public sealed partial class DataExporter
         if (reader.IsClosed) throw new InvalidOperationException("Database reader is closed.");
         options ??= new DataExportOptions();
         var plan = StructuredProjection(options);
+        NestedSourcePath.RejectDatabaseMappings(plan);
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty.", nameof(reader));
