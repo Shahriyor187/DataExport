@@ -4,7 +4,7 @@ on:
     branches: ["feat/phase-3-data-engineering"]
   pull_request:
     branches: [master, "feat/phase-2-streaming"]
-    paths: ["extensions/**", "tests/DataExport.Parquet.Tests/**", "DataExport.csproj", "DataExporter*.cs", ".github/workflows/parquet.yml"]
+    paths: ["extensions/**", "tests/DataExport.Parquet.Tests/**", "tests/DataExport.Parquet.Interop/**", "DataExport.csproj", "DataExporter*.cs", ".github/workflows/parquet.yml"]
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,12 @@ jobs:
           dotnet list extensions/DataExport.Parquet/DataExport.Parquet.csproj package --include-transitive --format json --output-version 1 --no-restore > parquet-inventory.json
           python3 .github/scripts/check-nuget-audit.py parquet-audit.json parquet-inventory.json
       - run: dotnet test tests/DataExport.Parquet.Tests/DataExport.Parquet.Tests.csproj -c Release --no-restore
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install independent Parquet reader (CI only)
+        run: python -m pip install --only-binary=:all: pyarrow==26.0.1
+      - name: Verify independently readable Parquet files
+        run: |
+          dotnet run --project tests/DataExport.Parquet.Interop/DataExport.Parquet.Interop.csproj -c Release -- "$RUNNER_TEMP/parquet-interop"
+          python tests/DataExport.Parquet.Interop/verify.py "$RUNNER_TEMP/parquet-interop"

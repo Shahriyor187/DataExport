@@ -374,3 +374,7 @@ Run `dotnet run -c Release --project benchmarks/DataExport.Benchmarks -- --delim
 ## Optional Parquet export (Phase 3 preview, unreleased)
 
 The development-only `extensions/DataExport.Parquet` project provides staged flat-column Parquet export. It is not part of the published DataExport package and does not add Parquet.Net to core dependencies. See [Phase 3A](docs/PHASE_3A_PARQUET.md).
+
+## Dataset inspection and structured data (Phase 3 preview, unreleased)
+
+Use `Inspect` or `InspectAsync` for bounded source profiling before export. Inspection consumes async sources and readers; recreate or requery them for export. Use `UseNestedPath` for explicit source paths and `JsonNestDottedNames` for hierarchical JSON output. The optional Parquet project supports explicit logical types and compression; it remains non-packable and does not change the core dependency graph. See [inspection](docs/PHASE_3F_INSPECTION.md), [nested mapping](docs/PHASE_3D_NESTED_MAPPING.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [Parquet schema](docs/PHASE_3B_PARQUET_SCHEMA.md), and [integration](docs/PHASE_3G_INTEGRATION.md).
