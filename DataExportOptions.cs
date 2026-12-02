@@ -44,6 +44,9 @@ public sealed class DataExportOptions
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
     private IReadOnlyList<ExportColumnMapping>? columnMappings;
 
+    /// <summary>Interpret dotted output names as nested JSON objects. Other formats are unaffected.</summary>
+    public bool JsonNestDottedNames { get; init; }
+
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
     private SchemaValidationReport? validationReport;

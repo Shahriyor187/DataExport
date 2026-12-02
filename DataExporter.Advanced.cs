@@ -123,7 +123,7 @@ public sealed partial class DataExporter
             case ExportFormat.Json:
             {
                 var progress = BufferedProgress(options, cancellationToken);
-                await JsonSerializer.SerializeAsync(output, StructuredRows(options, progress, cancellationToken), JsonOptions, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(output, JsonOutputRows(options, progress, cancellationToken), JsonOptions, cancellationToken).ConfigureAwait(false);
                 progress?.Finish();
                 break;
             }

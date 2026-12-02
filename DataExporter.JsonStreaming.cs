@@ -68,6 +68,7 @@ public sealed partial class DataExporter
         ValidateFilePath(filePath);
         options ??= new DataExportOptions();
         var plan = StructuredProjection(options);
+        ValidateJsonHierarchy(options, plan);
         var progress = BufferedProgress(options);
         var (start, count) = RowWindow(options);
         using var output = File.Create(filePath);
@@ -75,7 +76,7 @@ public sealed partial class DataExporter
         {
             var row = ProjectStructuredRow(_data[start + i], plan, options.ValidationReport, (long)start + i + 1);
             if (row is null) continue;
-            JsonSerializer.Serialize(output, row, CompactJson);
+            JsonSerializer.Serialize(output, ShapeJsonRow(row, options), CompactJson);
             output.Write(JsonNewline);
             progress?.RowWritten();
         }
@@ -121,6 +122,7 @@ public sealed partial class DataExporter
         ArgumentNullException.ThrowIfNull(records);
         options ??= new DataExportOptions();
         var plan = StructuredProjection(options);
+        if (format != ExportFormat.Xml) ValidateJsonHierarchy(options, plan);
         async IAsyncEnumerable<Dictionary<string, object>> Selected([EnumeratorCancellation] CancellationToken ct)
         {
             long skipped = 0, selected = 0;
@@ -161,6 +163,8 @@ public sealed partial class DataExporter
                         throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, mapping.SourceName);
                     throw new ArgumentException($"Unknown database column '{mapping.SourceName}'.", nameof(options));
                 }
+        if (format != ExportFormat.Xml && options.JsonNestDottedNames)
+            JsonHierarchy.Validate(plan?.Select(m => m.OutputHeader ?? m.SourceName) ?? names);
         var chosen = plan is null ? null : new HashSet<string>(plan.Select(m => m.SourceName), StringComparer.Ordinal);
         var readOrder = Enumerable.Range(0, names.Length).Where(i => chosen is null || chosen.Contains(names[i])).ToArray();
 
@@ -211,7 +215,7 @@ public sealed partial class DataExporter
         {
             token.ThrowIfCancellationRequested();
             if (array && !first) await output.WriteAsync(JsonComma.AsMemory(), token).ConfigureAwait(false);
-            await JsonSerializer.SerializeAsync(output, row, CompactJson, token).ConfigureAwait(false);
+            await JsonSerializer.SerializeAsync(output, ShapeJsonRow(row, options), CompactJson, token).ConfigureAwait(false);
             if (!array) await output.WriteAsync(JsonNewline.AsMemory(), token).ConfigureAwait(false);
             first = false;
             progress?.RowWritten();
