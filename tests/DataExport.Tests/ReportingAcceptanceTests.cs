@@ -22,6 +22,26 @@ public sealed class ReportingAcceptanceTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => builder.SaveFileAsync(path, cancellationToken: cts.Token));
         Assert.Equal(original, File.ReadAllBytes(path));
         Assert.Empty(Directory.GetDirectories(dir));
+        builder.AddSheet("More", new[] { new { Name = "Bob" } });
+        await builder.SaveFileAsync(path);
+        using var reopened = new XLWorkbook(path);
+        Assert.Equal("Bob", reopened.Worksheet("More").Cell("A2").GetString());
+    }
+
+    [Fact]
+    public async Task ClosedCallerStreamAndDeletedPriorXlsxDoNotPreventLaterSave()
+    {
+        using var builder = new ExcelReportBuilder();
+        builder.AddSheet("Report", new[] { new { Name = "Alice" } });
+        using (var stream = new MemoryStream()) builder.SaveAs(stream);
+        var first = Path.Combine(dir, "first.xlsx");
+        builder.SaveAs(first);
+        File.Delete(first);
+        builder.AddSheet("More", new[] { new { Name = "Bob" } });
+        var result = await builder.SaveFileAsync(Path.Combine(dir, "second.xlsx"));
+        using var reopened = new XLWorkbook(result.OutputPath);
+        Assert.Equal(2, reopened.Worksheets.Count);
+        Assert.Equal("Bob", reopened.Worksheet("More").Cell("A2").GetString());
     }
 
     [Theory]
