@@ -27,7 +27,7 @@ public sealed class ExcelReportSheetOptions
 /// Creates multi-sheet XLSX reports with typed cells, custom columns and optional totals.
 /// Unlike WriteExcelStreamingAsync, this builder uses an in-memory ClosedXML workbook.
 /// </summary>
-public sealed class ExcelReportBuilder : IDisposable
+public sealed partial class ExcelReportBuilder : IDisposable
 {
     private readonly XLWorkbook _workbook = new();
     private readonly Dictionary<string, (int Columns, int LastDataRow)> _sheets = new(StringComparer.OrdinalIgnoreCase);
