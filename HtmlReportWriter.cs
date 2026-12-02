@@ -18,6 +18,8 @@ internal sealed class HtmlReportWriter(Stream output, HtmlReportOptions options,
     internal static void Validate(HtmlReportOptions options)
     {
         ArgumentNullException.ThrowIfNull(options.Title);
+        ValidateText(options.Title);
+        if (options.Subtitle is string subtitle) ValidateText(subtitle);
         if (options.Title.Length > 512 || options.Subtitle?.Length > 512 ||
             options.MaxCellCharacters is < 1 or > 1_000_000 ||
             options.AccentColor is not { Length: 7 } || options.AccentColor[0] != '#' ||
@@ -56,8 +58,23 @@ internal sealed class HtmlReportWriter(Stream output, HtmlReportOptions options,
 
     private void CheckText(string text)
     {
+        ValidateText(text);
         if (text.Length > options.MaxCellCharacters)
             throw new InvalidDataException("HTML cell exceeds character limit.");
+    }
+
+    // Reject malformed scalar sequences and HTML-parser-discarded control characters.
+    private static void ValidateText(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            { i++; continue; }
+            if (char.IsSurrogate(c) || (c < ' ' && c is not ('\t' or '\n' or '\r')) ||
+                c is >= '\u007F' and <= '\u009F' || c is '\uFFFE' or '\uFFFF')
+                throw new InvalidDataException("HTML report text contains an unsupported character.");
+        }
     }
 
     internal async Task Row(IEnumerable<string> values)

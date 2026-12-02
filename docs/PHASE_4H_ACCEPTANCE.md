@@ -1,0 +1,3 @@
+# Phase 4H — reporting acceptance (unreleased)
+
+Added staged builder SaveFileAsync with byte limits, cancellation, no fabricated record counts, and safe replacement. HTML rejects malformed surrogate sequences, disallowed control characters and U+FFFE/U+FFFF without including cell values in errors. Tests cover invalid archives (case-insensitive duplicates and macro project names), output bounds and cancellation. Installed-package consumer exercises template, sectioned and HTML reporting. Previous independent rendering gates passed. Templates remain trusted, not sanitized; full workbook rendering is in memory, synchronous saves are only cooperatively cancellable, and exact Office fidelity is not claimed. Final CI pending. No release or dependency changes.

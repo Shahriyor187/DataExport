@@ -16,7 +16,7 @@ internal static class SafeFileOutput
 {
     internal static async Task<ExportFileResult> WriteAsync(
         string outputFile, long? maxOutputBytes, Func<Stream, CancellationToken, Task> write,
-        CancellationToken cancellationToken, Func<OperationSummary> summarize)
+        CancellationToken cancellationToken, Func<OperationSummary?> summarize)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputFile);
         if (maxOutputBytes is <= 0)
