@@ -37,6 +37,7 @@ public sealed class ParquetExportOptions
 
 public static class ParquetExporter
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     /// <summary>Writes async records to a staged Parquet file. Explicit columns define the stable schema.</summary>
     public static Task<ExportFileResult> WriteFileAsync<T>(IAsyncEnumerable<T> records, string outputFile,
         IReadOnlyList<ParquetExportColumn> columns, ParquetExportOptions? parquetOptions = null,
@@ -158,7 +159,14 @@ public static class ParquetExporter
                             {
                                 if (values[i] is DBNull) values[i] = null;
                                 ValidateType(values[i], specifications[i], rowNumber, fields[i].Name);
-                                if (values[i] is string text) rowText = checked(rowText + Encoding.UTF8.GetByteCount(text));
+                                if (values[i] is string text)
+                                {
+                                    try { rowText = checked(rowText + StrictUtf8.GetByteCount(text)); }
+                                    catch (EncoderFallbackException)
+                                    {
+                                        throw new InvalidDataException($"Invalid UTF-16 text at row {rowNumber}, column '{fields[i].Name}'.");
+                                    }
+                                }
                             }
                             if (rowText > limits.MaxRowGroupTextBytes)
                                 throw new IOException("A row exceeds the row group text byte limit.");
@@ -198,6 +206,8 @@ public static class ParquetExporter
 
     private static DataField CreateField(string name, ParquetExportColumn column)
     {
+        try { StrictUtf8.GetByteCount(name); }
+        catch (EncoderFallbackException) { throw new ArgumentException("Parquet field names must contain valid UTF-16.", nameof(column)); }
         if (column.Kind == ParquetValueKind.Decimal &&
             (column.DecimalPrecision is < 1 or > 28 || column.DecimalScale < 0 ||
              column.DecimalScale > column.DecimalPrecision))

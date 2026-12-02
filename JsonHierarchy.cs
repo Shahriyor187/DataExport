@@ -14,6 +14,13 @@ internal static class JsonHierarchy
         {
             string path = field.Key;
             if (path.Length > 1024) throw new ArgumentException("JSON output path exceeds 1024 characters.");
+            for (int i = 0; i < path.Length; i++)
+            {
+                if (!char.IsSurrogate(path[i])) continue;
+                if (!char.IsHighSurrogate(path[i]) || i + 1 >= path.Length || !char.IsLowSurrogate(path[i + 1]))
+                    throw new ArgumentException("JSON output paths must contain valid UTF-16.");
+                i++;
+            }
             var segments = path.Split('.');
             if (segments.Length > 16 || segments.Any(string.IsNullOrWhiteSpace))
                 throw new ArgumentException("JSON output paths require 1..16 nonempty segments.");

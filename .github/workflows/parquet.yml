@@ -31,7 +31,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install independent Parquet reader (CI only)
-        run: python -m pip install --only-binary=:all: pyarrow==26.0.1
+        run: |
+          python -m pip install --only-binary=:all: pyarrow==26.0.1
       - name: Verify independently readable Parquet files
         run: |
           dotnet run --project tests/DataExport.Parquet.Interop/DataExport.Parquet.Interop.csproj -c Release -- "$RUNNER_TEMP/parquet-interop"

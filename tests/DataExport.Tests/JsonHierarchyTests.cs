@@ -106,5 +106,48 @@ public sealed class JsonHierarchyTests : IDisposable
         Assert.Empty(Directory.GetDirectories(dir));
     }
 
+    [Fact]
+    public async Task MalformedUnicodeAliasFailsBeforeWriting()
+    {
+        using var output = new MemoryStream();
+        await Assert.ThrowsAsync<ArgumentException>(() => DataExporter.WriteJsonAsync(Rows(), output,
+            new DataExportOptions { JsonNestDottedNames = true,
+                ColumnMappings = [new("Id", "Group.\uD800")] }));
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public async Task ValidSupplementaryUnicodeKeyRoundTrips()
+    {
+        using var output = new MemoryStream();
+        await DataExporter.WriteJsonAsync(Rows(), output, new DataExportOptions
+        { JsonNestDottedNames = true, ColumnMappings = [new("Id", "Group.\U0001F600")] });
+        using var doc = JsonDocument.Parse(output.ToArray());
+        Assert.Equal(7, doc.RootElement[0].GetProperty("Group").GetProperty("\U0001F600").GetInt32());
+    }
+
+    [Fact]
+    public async Task NestedPathValidationMaskingAndRolloverCompose()
+    {
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Contact = new { Name = "private" }, Id = 1 };
+            await Task.Yield();
+            yield return new { Contact = (object?)null, Id = 2 };
+        }
+        var result = await DataExporter.WriteRolloverAsync(Source(), Path.Combine(dir, "batch"),
+            ExportFormat.Ndjson, new RolloverOptions { MaxRowsPerFile = 1 }, new DataExportOptions
+            {
+                JsonNestDottedNames = true, ValidationReport = new(SchemaValidationMode.SkipInvalidRow),
+                ColumnMappings = [new("Contact.Name", "Customer.Name") { UseNestedPath = true,
+                    Schema = new() { Required = true, AllowNull = false }, ValueConverter = _ => "[redacted]" }]
+            });
+        Assert.Equal(2, result.Summary.RowsSelected);
+        Assert.Equal(1, result.Summary.RowsWritten);
+        Assert.Equal(1, result.Summary.RowsSkippedBySchema);
+        using var doc = JsonDocument.Parse(File.ReadAllText(Assert.Single(result.Parts).OutputPath));
+        Assert.Equal("[redacted]", doc.RootElement.GetProperty("Customer").GetProperty("Name").GetString());
+    }
+
     public void Dispose() => Directory.Delete(dir, true);
 }

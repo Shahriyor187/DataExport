@@ -198,5 +198,31 @@ public sealed class ParquetExportTests : IDisposable
         Assert.False(File.Exists(Destination));
     }
 
+    [Fact]
+    public async Task InvalidUnicodeValuePreservesDestinationWithoutExposingValue()
+    {
+        File.WriteAllText(Destination, "original");
+        async IAsyncEnumerable<object> Source()
+        {
+            yield return new { Name = "valid" };
+            await Task.Yield();
+            yield return new { Name = "sensitive\uD800" };
+        }
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ParquetExporter.WriteFileAsync(Source(), Destination,
+                [new(new("Name"), ParquetValueKind.String)], new() { RowGroupSize = 1 }));
+        Assert.DoesNotContain("sensitive", error.Message);
+        Assert.Equal("original", File.ReadAllText(Destination));
+        Assert.Empty(Directory.GetDirectories(dir));
+    }
+
+    [Fact]
+    public async Task InvalidUnicodeFieldNameFailsEvenForEmptySource()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(async () => await ParquetExporter.WriteFileAsync(Rows(0),
+            Destination, [new(new("Id", "bad\uD800"), ParquetValueKind.Int32)]));
+        Assert.False(File.Exists(Destination));
+    }
+
     public void Dispose() => Directory.Delete(dir, true);
 }
