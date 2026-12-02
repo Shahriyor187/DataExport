@@ -36,7 +36,9 @@ public sealed class SectionedReportTests
         Assert.Equal("SUM(B11:B11)", s.Cell("B12").FormulaA1);
         Assert.Equal("0.00", s.Cell("B5").Style.NumberFormat.Format);
         Assert.Equal(XLColor.FromHtml("#123456"), s.Cell("A3").Style.Fill.BackgroundColor);
-        Assert.Equal(2, s.ConditionalFormats.Count());
+        // ClosedXML may consolidate identical conditional rules into a single multi-range rule.
+        var covered = s.ConditionalFormats.SelectMany(f => f.Ranges).SelectMany(r => r.Cells()).Select(c => c.Address.ToString()).Distinct().OrderBy(x => x).ToArray();
+        Assert.Equal(new[] { "B11", "B5", "B6" }, covered);
         Assert.Equal(24d, s.Column(1).Width, 1);
     }
 
@@ -76,7 +78,8 @@ public sealed class SectionedReportTests
         using var builder = new ExcelReportBuilder();
         var section = new ExcelReportSection<Sale> { Title = "Data", Records = Fail(), Columns = [new("Name", "Name")], Summaries = [new(1, ExcelReportAggregate.Sum)] };
         Assert.Throws<ArgumentException>(() => builder.AddSectionedSheet("Report", new[] { section }));
-        static IEnumerable<Sale> Fail() { throw new InvalidOperationException("must not enumerate"); }
+        static IEnumerable<Sale> Fail() { yield return Throw(); }
+        static Sale Throw() => throw new InvalidOperationException("must not enumerate");
     }
 
     [Fact]
