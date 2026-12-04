@@ -197,7 +197,7 @@ public sealed partial class DataExporter
         ValidateCsvOptions(options);
         var progress = BufferedProgress(options);
         using var output = File.Create(filePath);
-        using var writer = new StreamWriter(output, options?.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
+        using var writer = new StreamWriter(output, options.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
         WriteCsvRows(writer, options, progress);
         writer.Flush();
         progress?.Finish();

@@ -11,8 +11,13 @@ public sealed record ExportColumnMapping(string SourceName, string? OutputHeader
     /// The default treats SourceName as a literal column name.</summary>
     public bool UseNestedPath { get; init; }
 
-    internal bool TryRead(IReadOnlyDictionary<string, object?> row, out object? value) =>
-        UseNestedPath ? NestedSourcePath.TryRead(row, SourceName, out value) : row.TryGetValue(SourceName, out value);
+    internal bool TryRead<TValue>(IReadOnlyDictionary<string, TValue> row, out object? value)
+    {
+        if (UseNestedPath) return NestedSourcePath.TryRead(row, SourceName, out value);
+        bool exists = row.TryGetValue(SourceName, out var raw);
+        value = raw;
+        return exists;
+    }
 
     /// <summary>Optional synchronous transformation, including null. Exceptions propagate.</summary>
     public Func<object?, object?>? ValueConverter { get; init; }

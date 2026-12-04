@@ -6,8 +6,11 @@ namespace DataExportPackage;
 /// <summary>Bounded source inspection. No value samples are retained.</summary>
 public sealed class DatasetInspectionOptions
 {
+    /// <summary>Maximum number of source rows to inspect.</summary>
     public int MaxRows { get; init; } = 10_000;
+    /// <summary>Maximum number of discovered columns.</summary>
     public int MaxColumns { get; init; } = 1024;
+    /// <summary>Maximum number of source cells to observe.</summary>
     public long MaxObservedCells { get; init; } = 1_000_000;
 }
 
