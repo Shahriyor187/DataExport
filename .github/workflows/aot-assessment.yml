@@ -1,0 +1,45 @@
+name: Native AOT and trimming assessment
+on:
+  push:
+    branches: [master, "feat/phase-5-extensibility"]
+  pull_request:
+    branches: [master, "feat/phase-4-reporting"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [native, trimmed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install native toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y clang zlib1g-dev
+      - name: Publish and execute assessment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assessment
+          if [[ "${{ matrix.mode }}" == native ]]; then
+            flags=(-p:PublishAot=true)
+          else
+            flags=(-p:PublishTrimmed=true -p:TrimMode=full -p:PublishAot=false)
+          fi
+          dotnet publish tests/DataExport.AotProbe/DataExport.AotProbe.csproj -c Release -r linux-x64 --self-contained true "${flags[@]}" -o "$RUNNER_TEMP/probe" 2>&1 | tee assessment/publish.log
+          file "$RUNNER_TEMP/probe/DataExport.AotProbe" | tee assessment/file.log
+          "$RUNNER_TEMP/probe/DataExport.AotProbe" "${{ matrix.mode }}" 2>&1 | tee assessment/execution.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataexport-${{ matrix.mode }}-assessment
+          path: assessment/
+          if-no-files-found: warn
