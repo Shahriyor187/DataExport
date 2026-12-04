@@ -5,10 +5,10 @@
     <Nullable>enable</Nullable>
 
     <PackageId>DataExport</PackageId>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <!-- Compare against the actual published package, not a source snapshot. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>2.1.0</PackageValidationBaselineVersion>
     <Authors>Shahriyor Murodilov</Authors>
     <Description>Export C# objects and database records to CSV, TSV, JSON, NDJSON, XML, XLSX and HTML. Streaming exports, safe-file publication, validation, rollover, generated mappings and reporting.</Description>
     <PackageTags>data-export;csv;tsv;json;ndjson;xml;excel;xlsx;html;streaming;database;reporting;source-generator</PackageTags>
@@ -17,6 +17,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Safe-file publication, structured streaming and rollover, schema validation, inspection, reporting, generated mappings, custom providers and telemetry. See docs/RELEASE_2_2_DRAFT.md for migration and limitations.</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

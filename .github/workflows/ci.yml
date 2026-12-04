@@ -89,12 +89,26 @@ jobs:
       - name: Install and execute packed candidate on .NET 8 and .NET 10
         run: bash .github/scripts/test-local-package.sh
 
-      - name: Check compatibility against published v2.1.0
+      - name: Verify exact versioned package and symbol archive
         run: |
-          dotnet pack DataExport.csproj --configuration Release \
-            -p:Version=2.2.0-preview.1 -p:PackageVersion=2.2.0-preview.1 \
-            -p:PackageValidationBaselineVersion=2.1.0 \
-            --output "$RUNNER_TEMP/phase1-compat"
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, xml.etree.ElementTree as ET, zipfile
+          project = ET.parse("DataExport.csproj").getroot()
+          version = project.findtext("./PropertyGroup/Version")
+          assert version == "2.2.0"
+          assert project.findtext("./PropertyGroup/PackageValidationBaselineVersion") == "2.1.0"
+          package = Path(f"artifacts/DataExport.{version}.nupkg")
+          symbols = Path(f"artifacts/DataExport.{version}.snupkg")
+          with zipfile.ZipFile(package) as archive:
+              nuspec = ET.fromstring(archive.read(next(x for x in archive.namelist() if x.endswith(".nuspec"))))
+              assert nuspec.findtext(".//{*}metadata/{*}version") == version
+              assert nuspec.findtext(".//{*}metadata/{*}id") == "DataExport"
+              assert all(f"lib/{tfm}/DataExport.xml" in archive.namelist() for tfm in ("net8.0", "net10.0"))
+          with zipfile.ZipFile(symbols) as archive:
+              assert all(f"lib/{tfm}/DataExport.pdb" in archive.namelist() for tfm in ("net8.0", "net10.0"))
+          Path("artifacts/SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in (package, symbols)))
+          PY
 
       - name: Upload NuGet build artifacts
         uses: actions/upload-artifact@v4
@@ -103,4 +117,5 @@ jobs:
           path: |
             artifacts/*.nupkg
             artifacts/*.snupkg
+            artifacts/SHA256SUMS
           if-no-files-found: error
