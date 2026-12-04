@@ -9,8 +9,15 @@
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AssessmentMode)' == 'native'">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AssessmentMode)' == 'trimmed'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../DataExport.csproj" />
-    <ProjectReference Include="../../extensions/DataExport.Generator/DataExport.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../extensions/DataExport.Generator/DataExport.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;PublishTrimmed;TrimMode" />
   </ItemGroup>
 </Project>

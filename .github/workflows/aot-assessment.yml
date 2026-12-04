@@ -29,12 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assessment
-          if [[ "${{ matrix.mode }}" == native ]]; then
-            flags=(-p:PublishAot=true)
-          else
-            flags=(-p:PublishTrimmed=true -p:TrimMode=full -p:PublishAot=false)
-          fi
-          dotnet publish tests/DataExport.AotProbe/DataExport.AotProbe.csproj -c Release -r linux-x64 --self-contained true "${flags[@]}" -o "$RUNNER_TEMP/probe" 2>&1 | tee assessment/publish.log
+          dotnet publish tests/DataExport.AotProbe/DataExport.AotProbe.csproj -c Release -r linux-x64 --self-contained true -p:AssessmentMode=${{ matrix.mode }} -o "$RUNNER_TEMP/probe" 2>&1 | tee assessment/publish.log
           file "$RUNNER_TEMP/probe/DataExport.AotProbe" | tee assessment/file.log
           "$RUNNER_TEMP/probe/DataExport.AotProbe" "${{ matrix.mode }}" 2>&1 | tee assessment/execution.log
       - uses: actions/upload-artifact@v4
