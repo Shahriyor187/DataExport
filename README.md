@@ -4,18 +4,18 @@
 [![Build](https://github.com/Shahriyor187/DataExport/actions/workflows/ci.yml/badge.svg)](https://github.com/Shahriyor187/DataExport/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Export C# objects, dictionaries and DataTables to JSON, XML, CSV, TSV and XLSX; stream async records and database results without materializing the full dataset. Version 2.1.0 includes dedicated TSV exports, database-to-CSV/TSV streaming, row windows and progress reporting.
+Export C# objects, dictionaries and DataTables to JSON, XML, CSV, TSV and XLSX; stream async records and database results without materializing the full dataset. Version 2.1.0 introduced dedicated TSV exports, database-to-CSV/TSV streaming, row windows and progress reporting.
 
 
-> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/DataExport/2.1.0). The released features below are available in v2.1.0; all sections marked preview are unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/DataExport/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
+> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/DataExport/2.1.0) does not contain the v2.2.0 APIs. Check [NuGet](https://www.nuget.org/packages/DataExport) for published versions; source availability alone does not imply publication. See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
 
-## Development candidate guide (unreleased)
+## v2.2.0 feature guide
 
-For the complete feature guide, migration notes, security boundaries and runnable examples, see [the development guide](docs/DEVELOPMENT_GUIDE.md). The candidate supports generated mappings, custom formats, bounded parallel transforms and telemetry. Installing the currently published v2.1.0 does **not** provide these preview APIs.
+For the complete feature guide, migration notes, security boundaries and runnable examples, see [the development guide](docs/DEVELOPMENT_GUIDE.md). Version 2.2.0 supports generated mappings, custom formats, bounded parallel transforms and telemetry. Installing the currently published v2.1.0 does **not** provide these v2.2.0 APIs.
 
-## Phase 1 production export pipeline (unreleased preview)
+## Phase 1 production export pipeline (v2.2.0)
 
-The following APIs are present in the development candidate and **are not yet available in the published v2.1.0 package**.
+The following APIs require v2.2.0 or later; they are not available in v2.1.0.
 
 ```csharp
 using DataExportPackage;
@@ -367,32 +367,32 @@ MIT. See [LICENSE](LICENSE).
 
 Run `dotnet run -c Release --project benchmarks/DataExport.Benchmarks -- --delimited-stress csv 1000000` (or `tsv`) to generate and verify every record in a synthetic large export. Run the same project with `--progress` to compare enabled and disabled CSV progress. See [v2.1.0 release notes](https://github.com/Shahriyor187/DataExport/blob/master/docs/RELEASE_V2_1_NOTES.md). These are workload-specific measurements, not guarantees.
 
-## Forward-only structured exports (Phase 2 preview, unreleased)
+## Forward-only structured exports (v2.2.0, phase 2)
 
 `WriteJsonAsync`, `WriteNdjsonAsync`, and `WriteXmlAsync` accept asynchronous records or a database reader. Use `WriteJsonFileAsync` or `WriteXmlFileAsync` for staged publication, byte limits and operation summaries. See [JSON/NDJSON streaming](docs/PHASE_2A_JSON_STREAMING.md) and [XML streaming](docs/PHASE_2B_XML_STREAMING.md). These APIs are not part of published v2.1.0.
 
-## Multi-file streaming exports (Phase 2 preview, unreleased)
+## Multi-file streaming exports (v2.2.0, phase 2)
 
 `WriteRolloverAsync` splits async or database records into a new directory of CSV, TSV, JSON, NDJSON or XML parts using row, byte, file-count and total-output limits. See [rollover](docs/PHASE_2F_ROLLOVER.md) and [benchmarks](docs/PHASE_2G_BENCHMARKS.md). These APIs are not in published v2.1.0.
 
-## Optional Parquet export (Phase 3 preview, unreleased)
+## Optional Parquet export (v2.2.0, phase 3)
 
 The development-only `extensions/DataExport.Parquet` project provides staged flat-column Parquet export. It is not part of the published DataExport package and does not add Parquet.Net to core dependencies. See [Phase 3A](docs/PHASE_3A_PARQUET.md).
 
-## Dataset inspection and structured data (Phase 3 preview, unreleased)
+## Dataset inspection and structured data (v2.2.0, phase 3)
 
 Use `Inspect` or `InspectAsync` for bounded source profiling before export. Inspection consumes async sources and readers; recreate or requery them for export. Use `UseNestedPath` for explicit source paths and `JsonNestDottedNames` for hierarchical JSON output. The optional Parquet project supports explicit logical types and compression; it remains non-packable and does not change the core dependency graph. See [inspection](docs/PHASE_3F_INSPECTION.md), [nested mapping](docs/PHASE_3D_NESTED_MAPPING.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [Parquet schema](docs/PHASE_3B_PARQUET_SCHEMA.md), and [integration](docs/PHASE_3G_INTEGRATION.md).
 
-## Professional reporting (Phase 4 preview, unreleased)
+## Professional reporting (v2.2.0, phase 4)
 
 Populate trusted XLSX templates with `ExportExcelTemplateAsync`, create sectioned reports using `ExcelReportBuilder.AddSectionedSheet`, and publish builder workbooks with `SaveFileAsync`. HTML reports support buffered, async and database exports with encoded text and fixed print CSS. See [templates](docs/PHASE_4A_EXCEL_TEMPLATES.md), [sections](docs/PHASE_4B_SECTIONED_REPORTS.md), [HTML](docs/PHASE_4F_HTML.md), [rendering](docs/PHASE_4G_RENDERING.md), and [acceptance](docs/PHASE_4H_ACCEPTANCE.md).
 
-## Extensibility (Phase 5 preview, unreleased)
+## Extensibility (v2.2.0, phase 5)
 
 Use `ExportRowMap<T>` for explicit mappings or annotate a partial model with `GenerateExportMap` and `ExportMapField` for compiler-generated selectors. The candidate NuGet package contains the analyzer; no extra runtime package is needed. `ExportFormatRegistry` dispatches trusted providers, including projected writers. `ExportParallel.SelectAsync` offers bounded, ordered asynchronous transforms. File publication exposes opt-in .NET activity and meter instrumentation without adding an exporter. See the [development guide](docs/DEVELOPMENT_GUIDE.md), [generated mappings](docs/PHASE_5B_GENERATED_MAPPING.md), [providers](docs/PHASE_5E_PROJECTED_PROVIDERS.md), [parallelism](docs/PHASE_5G_PARALLEL.md) and [telemetry](docs/PHASE_5F_TELEMETRY.md).
 
-## Acceptance evidence (Phase 6 preview, unreleased)
+## Acceptance evidence (v2.2.0, phase 6)
 
-[Stress](docs/PHASE_6A_STRESS.md), [fuzz tests](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [packaged analyzers](docs/PHASE_6E_ANALYZER.md) and [release performance comparison](docs/PHASE_6F_REGRESSION.md) document bounded synthetic workloads, not security certification or a universal performance guarantee. The current candidate remains unreleased.
+[Stress](docs/PHASE_6A_STRESS.md), [fuzz tests](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [packaged analyzers](docs/PHASE_6E_ANALYZER.md) and [release performance comparison](docs/PHASE_6F_REGRESSION.md) document bounded synthetic workloads, not security certification or a universal performance guarantee. See the release notes for version-specific evidence.
 
 For the proposed next release, see [draft release notes](docs/RELEASE_2_2_DRAFT.md) and [final acceptance checklist](docs/PHASE_6H_RELEASE_READINESS.md). The release remains unapproved and unpublished.

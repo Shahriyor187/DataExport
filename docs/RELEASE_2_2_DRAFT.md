@@ -1,6 +1,6 @@
-# DataExport 2.2.0 — proposed release notes (unreleased)
+# DataExport 2.2.0 — release candidate notes
 
-Proposed minor release, subject to final API/behavior review and explicit approval. Source version remains 2.1.0; do not publish this candidate under the existing version. Published 2.1.0 remains unchanged.
+Version 2.2.0 is staged for exact-package validation. Publication requires separate approval; the existing 2.1.0 package is unchanged.
 
 ## What's new
 
@@ -23,4 +23,4 @@ Targets net8.0 and net10.0; prefer a supported runtime. Existing APIs remain ava
 
 ## Release gates
 
-See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). No release date, tag or NuGet publication is authorized by this draft.
+See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). These notes do not authorize publication or creation of a release tag.

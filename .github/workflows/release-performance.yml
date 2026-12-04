@@ -1,7 +1,7 @@
 name: Phase 6 release performance comparison
 on:
   push:
-    branches: [master, "feat/phase-6-acceptance"]
+    branches: [master, "chore/v2.2.0", "feat/phase-6-acceptance"]
   pull_request:
     branches: ["feat/phase-5-extensibility", master]
     paths:
@@ -36,12 +36,12 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/comparison"
           mkdir -p "$work/feed"
-          dotnet pack DataExport.csproj -c Release -p:Version=2.2.0-preview.6f -p:PackageValidationBaselineVersion=2.1.0 -o "$work/feed"
-          test -f "$work/feed/DataExport.2.2.0-preview.6f.nupkg"
+          dotnet pack DataExport.csproj -c Release -p:Version=2.2.0 -p:PackageValidationBaselineVersion=2.1.0 -o "$work/feed"
+          test -f "$work/feed/DataExport.2.2.0.nupkg"
           for variant in baseline candidate; do
             folder="$work/$variant"
             version=2.1.0
-            if [[ "$variant" == candidate ]]; then version=2.2.0-preview.6f; fi
+            if [[ "$variant" == candidate ]]; then version=2.2.0; fi
             dotnet new console -n Probe -f "$TFM" -o "$folder" --no-restore
             cp benchmarks/ReleaseComparison/Program.cs "$folder/Program.cs"
             dotnet add "$folder/Probe.csproj" package DataExport --version "[$version]" --no-restore
