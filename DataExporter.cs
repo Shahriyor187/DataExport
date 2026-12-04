@@ -54,7 +54,7 @@ public sealed partial class DataExporter
         ValidateFilePath(filePath);
         options ??= new DataExportOptions();
         var progress = BufferedProgress(options);
-        var json = JsonSerializer.Serialize(StructuredRows(options, progress), JsonOptions);
+        var json = JsonSerializer.Serialize(JsonOutputRows(options, progress), JsonOptions);
         File.WriteAllText(filePath, json, Utf8WithoutBom);
         progress?.Finish();
     }

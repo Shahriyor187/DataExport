@@ -16,7 +16,9 @@ public enum ExportFormat
     /// <summary>Tab-separated values.</summary>
     Tsv,
     /// <summary>Newline-delimited JSON (one compact object per line).</summary>
-    Ndjson
+    Ndjson,
+    /// <summary>Apache Parquet, written using the optional Parquet extension rather than the core format dispatcher.</summary>
+    Parquet
 }
 
 /// <summary>Optional export settings. The existing file-based methods remain available.</summary>
@@ -41,6 +43,9 @@ public sealed class DataExportOptions
     /// <summary>Explicit source columns in output order, with optional aliases. Cannot be combined with Columns.</summary>
     public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
     private IReadOnlyList<ExportColumnMapping>? columnMappings;
+
+    /// <summary>Interpret dotted output names as nested JSON objects. Other formats are unaffected.</summary>
+    public bool JsonNestDottedNames { get; init; }
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }

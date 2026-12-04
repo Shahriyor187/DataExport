@@ -100,6 +100,30 @@ try
     if (!original.SequenceEqual(File.ReadAllBytes(safePath)))
         throw new Exception("Safe operation replaced prior destination on failure.");
 
+    // Verify the combined Phase 2/3 pipeline using only installed package APIs.
+    var inspection = await DataExporter.InspectAsync(Generate());
+    if (inspection.RowsInspected != 2 || inspection.Columns.Single(c => c.Name == "Score").InferredKind != InspectedValueKind.Integer)
+        throw new Exception("Dataset inspection mismatch.");
+    var nested = new DataExportOptions
+    {
+        JsonNestDottedNames = true,
+        ColumnMappings = [
+            new("Name", "Student.Name"),
+            new("Score", "Student.Score") { Schema = new() { Minimum = 0 } },
+            new("Active", "Student.Active")
+        ]
+    };
+    var batch = await DataExporter.WriteRolloverAsync(Generate(), Path.Combine(root, "batch"),
+        ExportFormat.Ndjson, new RolloverOptions { MaxRowsPerFile = 1 }, nested);
+    if (batch.Parts.Count != 2 || batch.Summary.RowsWritten != 2)
+        throw new Exception("Rollover count mismatch.");
+    using (var result = JsonDocument.Parse(File.ReadAllText(batch.Parts[0].OutputPath)))
+    {
+        var student = result.RootElement.GetProperty("Student");
+        if (student.GetProperty("Score").GetInt32() != 1450 || !student.GetProperty("Active").GetBoolean())
+            throw new Exception("Hierarchical NDJSON mismatch.");
+    }
+
     Console.WriteLine("Packed DataExport consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }

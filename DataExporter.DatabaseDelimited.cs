@@ -23,6 +23,7 @@ public sealed partial class DataExporter
 
         options ??= new DataExportOptions();
         ValidateCsvOptions(options);
+        NestedSourcePath.RejectDatabaseMappings(options.ColumnMappings);
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : options.TotalRows, cancellationToken);
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) ||

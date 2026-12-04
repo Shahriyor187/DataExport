@@ -77,6 +77,7 @@ public sealed partial class DataExporter
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty.", nameof(reader));
         var plan = StructuredProjection(options) ?? names.Select(n => new ExportColumnMapping(n)).ToArray();
+        NestedSourcePath.RejectDatabaseMappings(plan);
         var nameSet = new HashSet<string>(names, StringComparer.Ordinal);
         foreach (var mapping in plan)
             if (!nameSet.Contains(mapping.SourceName))
@@ -126,6 +127,7 @@ public sealed partial class DataExporter
             limits.MaxFiles > 100_000 || limits.MaxTotalBytes <= 0)
             throw new ArgumentException("Rollover limits must be positive; MaxFiles cannot exceed 100,000.", nameof(limits));
         ValidateRowWindow(options.RowOffset, options.MaxRows);
+        if (format is ExportFormat.Json or ExportFormat.Ndjson) ValidateJsonHierarchy(options, plan);
         ExportProgressTracker.Validate(options.ProgressIntervalRows, options.TotalRows);
         bool delimited = format is ExportFormat.Csv or ExportFormat.Tsv;
         char delimiter = format == ExportFormat.Tsv ? '\t' : options.CsvDelimiter;
@@ -175,7 +177,7 @@ public sealed partial class DataExporter
             {
                 token.ThrowIfCancellationRequested();
                 // Serialize once. Byte limits include delimiters, repeated headers and closing framing.
-                byte[] payload = SerializeRolloverRow(row, format, delimiter, options.CsvProtectFormulas,
+                byte[] payload = SerializeRolloverRow(format is ExportFormat.Json or ExportFormat.Ndjson ? ShapeJsonRow(row, options) : row, format, delimiter, options.CsvProtectFormulas,
                     Math.Min(limits.MaxBytesPerFile - framing, limits.MaxTotalBytes - framing));
                 long baseBytes = (long)payload.Length + framing;
                 if (baseBytes > limits.MaxBytesPerFile)
