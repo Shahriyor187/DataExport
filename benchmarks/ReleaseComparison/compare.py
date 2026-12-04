@@ -21,4 +21,4 @@ for mode in ("csv", "tsv", "xlsx"):
     report[mode] = {"rows": rows, "trials": trials, "medians": medians, "candidateToBaseline": ratios,
                     "review": [m for m in metrics if ratios[m] > 1.25]}
     print(mode, json.dumps({"medians": medians, "candidateToBaseline": ratios, "review": report[mode]["review"]}), flush=True)
-Path(output).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    Path(output).write_text(json.dumps(report, indent=2), encoding="utf-8")

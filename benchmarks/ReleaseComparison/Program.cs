@@ -13,7 +13,7 @@ int count = int.Parse(args[1], CultureInfo.InvariantCulture);
 string root = Directory.CreateTempSubdirectory("release-comparison-").FullName;
 try
 {
-    string path = Path.Combine(root, "output");
+    string path = Path.Combine(root, "output." + mode);
     async Task Run(int rows)
     {
         await using var output = File.Create(path);
