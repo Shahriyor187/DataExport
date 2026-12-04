@@ -8,6 +8,8 @@ public sealed class GenerateExportMapAttribute : Attribute { }
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ExportMapFieldAttribute(string? name = null) : Attribute
 {
+    /// <summary>Optional output name; null retains the property name.</summary>
     public string? Name { get; } = name;
+    /// <summary>Ordering key used by the generated mapping.</summary>
     public int Order { get; set; }
 }
