@@ -7,11 +7,11 @@
 Export C# objects, dictionaries and DataTables to JSON, XML, CSV, TSV and XLSX; stream async records and database results without materializing the full dataset. Version 2.1.0 introduced dedicated TSV exports, database-to-CSV/TSV streaming, row windows and progress reporting.
 
 
-> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/DataExport/2.1.0) does not contain the v2.2.0 APIs. Check [NuGet](https://www.nuget.org/packages/DataExport) for published versions; source availability alone does not imply publication. See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
+> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/DataExport/2.1.0) does not contain the v2.2.0 APIs. Version 2.2.0 was published on December 4, 2026. See [NuGet v2.2.0](https://www.nuget.org/packages/DataExport/2.2.0) and [GitHub v2.2.0](https://github.com/Shahriyor187/DataExport/releases/tag/v2.2.0). See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime. Upgrades from 1.x may require changes: `DataExporter` is sealed and JSON uses `System.Text.Json`.
 
 ## v2.2.0 feature guide
 
-For the complete feature guide, migration notes, security boundaries and runnable examples, see [the development guide](docs/DEVELOPMENT_GUIDE.md). Version 2.2.0 supports generated mappings, custom formats, bounded parallel transforms and telemetry. Installing the currently published v2.1.0 does **not** provide these v2.2.0 APIs.
+For the complete feature guide, migration notes, security boundaries and runnable examples, see [the development guide](docs/DEVELOPMENT_GUIDE.md). Version 2.2.0 supports generated mappings, custom formats, bounded parallel transforms and telemetry. Installing v2.1.0 does **not** provide these v2.2.0 APIs.
 
 ## Phase 1 production export pipeline (v2.2.0)
 
@@ -55,7 +55,7 @@ See the [Phase 1 acceptance checklist](docs/PHASE_1H_ACCEPTANCE.md) and [operati
 ## Installation
 
 ```bash
-dotnet add package DataExport
+dotnet add package DataExport --version 2.2.0
 ```
 
 ## Choose an export API

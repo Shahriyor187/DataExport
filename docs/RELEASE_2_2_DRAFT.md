@@ -1,6 +1,6 @@
-# DataExport 2.2.0 — release candidate notes
+# DataExport 2.2.0 — release notes
 
-Version 2.2.0 is staged for exact-package validation. Publication requires separate approval; the existing 2.1.0 package is unchanged.
+Published December 4, 2026: [NuGet](https://www.nuget.org/packages/DataExport/2.2.0) · [GitHub release](https://github.com/Shahriyor187/DataExport/releases/tag/v2.2.0). The release tag points to `efbdfd50cff0ae71bee3e6bdedba89a663bf8d47`. The existing 2.1.0 package is unchanged.
 
 ## What's new
 
@@ -15,12 +15,17 @@ Version 2.2.0 is staged for exact-package validation. Publication requires separ
 
 ## Compatibility and migration
 
-Targets net8.0 and net10.0; prefer a supported runtime. Existing APIs remain available and package compatibility against 2.1.0 is tested. New behavior is opt-in where practical. Prefer staged APIs for replacement, verify application quotas and preserve explicit formula protection. See [development guide](DEVELOPMENT_GUIDE.md). Generated mapping is not a full-library Native AOT guarantee. A minor version is proposed because the changes are additive; validate actual behavior before approval.
+Targets net8.0 and net10.0; prefer a supported runtime. Existing APIs remain available and package compatibility against 2.1.0 is tested. New behavior is opt-in where practical. Prefer staged APIs for replacement, verify application quotas and preserve explicit formula protection. See [development guide](DEVELOPMENT_GUIDE.md). Generated mapping is not a full-library Native AOT guarantee. The minor version reflects the additive changes; validate application-specific behavior before deployment.
 
 ## Acceptance evidence
 
-[Stress](https://github.com/Shahriyor187/DataExport/actions/runs/47295499246): four million records, bounded synthetic workloads. [Release comparison](https://github.com/Shahriyor187/DataExport/actions/runs/47295499340): five million measured records, roughly 4.1% lower CSV/TSV allocations, no 25% review flag. [Installed package/example](https://github.com/Shahriyor187/DataExport/actions/runs/47297021898): both target frameworks, API compatibility, dependency audit, generated mapping and diagnostics. These runs are historical evidence, not approval of a future release commit.
+[Stress](https://github.com/Shahriyor187/DataExport/actions/runs/47295499246): four million records, bounded synthetic workloads. [Release comparison](https://github.com/Shahriyor187/DataExport/actions/runs/47295499340): five million measured records, roughly 4.1% lower CSV/TSV allocations, no 25% review flag. [Installed package/example](https://github.com/Shahriyor187/DataExport/actions/runs/47297021898): both target frameworks, API compatibility, dependency audit, generated mapping and diagnostics. These runs are historical development evidence.
 
-## Release gates
+## Final release evidence
 
-See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). These notes do not authorize publication or creation of a release tag.
+- [Final master CI](https://github.com/Shahriyor187/DataExport/actions/runs/47315324360): 692 core test executions passed across .NET 8 and .NET 10, with no compiler warnings reported in core CI.
+- [Final release performance comparison](https://github.com/Shahriyor187/DataExport/actions/runs/47315324386): passed configured review thresholds.
+- [Public data interoperability validation](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47315033812): 959 CSV round-trip records and 756 original workbook numeric observations verified on each framework using the exact versioned candidates.
+- [Publication workflow](https://github.com/Shahriyor187/DataExport/actions/runs/47316175093): NuGet accepted both package and symbol uploads.
+
+Public and synthetic datasets do not replace deployment-specific validation. The original [Phase 6H checklist](PHASE_6H_RELEASE_READINESS.md) is historical planning evidence.
