@@ -1,7 +1,7 @@
 name: Optional Parquet extension
 on:
   push:
-    branches: ["feat/phase-3-data-engineering"]
+    branches: ["feat/phase-3-data-engineering", "feat/phase-6-acceptance"]
   pull_request:
     branches: [master, "feat/phase-2-streaming"]
     paths: ["extensions/**", "tests/DataExport.Parquet.Tests/**", "tests/DataExport.Parquet.Interop/**", "DataExport.csproj", "DataExporter*.cs", ".github/workflows/parquet.yml"]

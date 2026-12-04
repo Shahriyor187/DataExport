@@ -10,8 +10,8 @@
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
     <Authors>Shahriyor Murodilov</Authors>
-    <Description>Export C# objects, dictionaries and DataTables to CSV, TSV, JSON, XML and XLSX. Forward-only CSV, TSV and XLSX streaming for async records and DbDataReader, configurable row selection and progress reporting.</Description>
-    <PackageTags>data-export;csv;tsv;json;xml;excel;xlsx;streaming;database;dbdatareader;reporting</PackageTags>
+    <Description>Export C# objects and database records to CSV, TSV, JSON, NDJSON, XML, XLSX and HTML. Streaming exports, safe-file publication, validation, rollover, generated mappings and reporting.</Description>
+    <PackageTags>data-export;csv;tsv;json;ndjson;xml;excel;xlsx;html;streaming;database;reporting;source-generator</PackageTags>
     <PackageProjectUrl>https://github.com/Shahriyor187/DataExport</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Shahriyor187/DataExport</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

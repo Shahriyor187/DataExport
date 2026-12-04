@@ -6,7 +6,7 @@ on:
       version:
         description: "NuGet version to publish (must match .csproj Version)"
         required: true
-        default: "2.0.0"
+        default: ""
       confirmation:
         description: "Type PUBLISH to confirm the irreversible NuGet publication"
         required: true
@@ -93,7 +93,7 @@ jobs:
           assert len(files)==1, f"Expected exactly one NuGet package: {files}"
           with zipfile.ZipFile(files[0]) as archive:
               names=set(archive.namelist())
-              required={"README.md","LICENSE","lib/net8.0/DataExport.dll","lib/net10.0/DataExport.dll"}
+              required={"README.md","LICENSE","lib/net8.0/DataExport.dll","lib/net10.0/DataExport.dll","analyzers/dotnet/cs/DataExport.Generator.dll"}
               assert required <= names, f"Missing files: {required - names}"
           print("Validated package:",files[0])
           PY
@@ -110,5 +110,4 @@ jobs:
         run: |
           dotnet nuget push "artifacts/*.nupkg" \
             --api-key "$NUGET_API_KEY" \
-            --source https://api.nuget.org/v3/index.json \
-            --skip-duplicate
+            --source https://api.nuget.org/v3/index.json

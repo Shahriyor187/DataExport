@@ -394,3 +394,5 @@ Use `ExportRowMap<T>` for explicit mappings or annotate a partial model with `Ge
 ## Acceptance evidence (Phase 6 preview, unreleased)
 
 [Stress](docs/PHASE_6A_STRESS.md), [fuzz tests](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [packaged analyzers](docs/PHASE_6E_ANALYZER.md) and [release performance comparison](docs/PHASE_6F_REGRESSION.md) document bounded synthetic workloads, not security certification or a universal performance guarantee. The current candidate remains unreleased.
+
+For the proposed next release, see [draft release notes](docs/RELEASE_2_2_DRAFT.md) and [final acceptance checklist](docs/PHASE_6H_RELEASE_READINESS.md). The release remains unapproved and unpublished.

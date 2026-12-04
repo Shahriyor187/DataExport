@@ -1,5 +1,7 @@
 name: Phase 2 streaming benchmarks
 on:
+  push:
+    branches: ["feat/phase-6-acceptance"]
   pull_request:
     branches: [master, "feat/phase-1-safe-file-output"]
     paths: ["DataExporter*.cs", "benchmarks/**", ".github/workflows/phase2-benchmarks.yml"]
