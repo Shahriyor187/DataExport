@@ -6,7 +6,9 @@ namespace DataExportPackage;
 /// <summary>Opt-in diagnostics for staged file operations; no network transport is installed.</summary>
 public static class ExportTelemetry
 {
+    /// <summary>Name of the activity source for diagnostic subscriptions.</summary>
     public const string ActivitySourceName = "DataExport";
+    /// <summary>Name of the meter for diagnostic subscriptions.</summary>
     public const string MeterName = "DataExport";
 
     // Keep observer-triggering initialization inside guarded calls.

@@ -6,16 +6,45 @@ namespace DataExportPackage;
 /// <summary>Bounded source inspection. No value samples are retained.</summary>
 public sealed class DatasetInspectionOptions
 {
+    /// <summary>Maximum number of source rows to inspect.</summary>
     public int MaxRows { get; init; } = 10_000;
+    /// <summary>Maximum number of discovered columns.</summary>
     public int MaxColumns { get; init; } = 1024;
+    /// <summary>Maximum number of source cells to observe.</summary>
     public long MaxObservedCells { get; init; } = 1_000_000;
 }
 
 /// <summary>Broad runtime value categories, not a guarantee of future row types.</summary>
 public enum InspectedValueKind
 {
-    Integer, FloatingPoint, Decimal, Boolean, Text, DateTime, DateTimeOffset,
-    Date, Time, Duration, Guid, Binary, Object, Collection
+    /// <summary>Integral numeric value.</summary>
+    Integer,
+    /// <summary>Binary floating-point value.</summary>
+    FloatingPoint,
+    /// <summary>Decimal numeric value.</summary>
+    Decimal,
+    /// <summary>Boolean value.</summary>
+    Boolean,
+    /// <summary>Text value.</summary>
+    Text,
+    /// <summary>Date and time value.</summary>
+    DateTime,
+    /// <summary>Date and time with an offset.</summary>
+    DateTimeOffset,
+    /// <summary>Date-only value.</summary>
+    Date,
+    /// <summary>Time-only value.</summary>
+    Time,
+    /// <summary>Time interval.</summary>
+    Duration,
+    /// <summary>Globally unique identifier.</summary>
+    Guid,
+    /// <summary>Binary data.</summary>
+    Binary,
+    /// <summary>Other object value.</summary>
+    Object,
+    /// <summary>Collection value.</summary>
+    Collection
 }
 
 /// <summary>Statistics for a discovered source column within the inspected sample.</summary>

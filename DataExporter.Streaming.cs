@@ -105,7 +105,8 @@ public sealed partial class DataExporter
                 ct.ThrowIfCancellationRequested();
                 if (value is null)
                     throw new ArgumentException("Records cannot contain null objects.", nameof(records));
-                yield return ObjectToRow(value);
+                // The legacy row dictionary permits null values at runtime. Nullable annotations do not change its CLR type.
+                yield return (IReadOnlyDictionary<string, object?>)(object)ObjectToRow(value);
             }
         }
         await WriteExcelStreamingCoreAsync(Rows(cancellationToken), destination, options, cancellationToken)

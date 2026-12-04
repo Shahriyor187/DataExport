@@ -9,8 +9,10 @@ public sealed record ExportField<T>(string Name, Func<T, object?> Select);
 public sealed class ExportRowMap<T>
 {
     private readonly ExportField<T>[] fields;
+    /// <summary>Ordered names of the mapped fields.</summary>
     public IReadOnlyList<string> Columns { get; }
 
+    /// <summary>Creates an immutable mapping from the supplied field selectors.</summary>
     public ExportRowMap(IEnumerable<ExportField<T>> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);

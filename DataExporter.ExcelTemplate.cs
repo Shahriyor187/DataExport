@@ -7,13 +7,21 @@ namespace DataExportPackage;
 /// Header rows and surrounding content are authored in the template.</summary>
 public sealed class ExcelTemplateOptions
 {
+    /// <summary>Name of the existing worksheet containing the data region.</summary>
     public string WorksheetName { get; init; } = "Data";
+    /// <summary>One-based first data row.</summary>
     public int FirstRow { get; init; } = 2;
+    /// <summary>One-based first data column.</summary>
     public int FirstColumn { get; init; } = 1;
+    /// <summary>Maximum number of data rows that may be populated.</summary>
     public int RowCapacity { get; init; } = 1000;
+    /// <summary>Maximum number of cells in the configured data rectangle.</summary>
     public long MaxRegionCells { get; init; } = 1_000_000;
+    /// <summary>Maximum compressed template size in bytes.</summary>
     public long MaxTemplateBytes { get; init; } = 64L * 1024 * 1024;
+    /// <summary>Maximum total expanded archive size in bytes.</summary>
     public long MaxExpandedTemplateBytes { get; init; } = 256L * 1024 * 1024;
+    /// <summary>Maximum number of entries in the template archive.</summary>
     public int MaxArchiveEntries { get; init; } = 4096;
 }
 

@@ -5,14 +5,18 @@ namespace DataExportPackage;
 /// <summary>A per-operation custom writer. Implementations must leave output open.</summary>
 public interface IProjectedExportWriter : IAsyncDisposable
 {
+    /// <summary>Writes the ordered output column names.</summary>
     Task WriteHeaderAsync(IReadOnlyList<string> headers, CancellationToken cancellationToken);
+    /// <summary>Writes one projected and validated row in header order.</summary>
     Task WriteRowAsync(IReadOnlyList<object?> values, CancellationToken cancellationToken);
+    /// <summary>Finishes output before the operation is reported complete.</summary>
     Task CompleteAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Custom provider whose input is projected and validated by DataExport.</summary>
 public interface IProjectedExportFormatProvider : IExportFormatProvider
 {
+    /// <summary>Creates a new operation-scoped writer for the supplied stream.</summary>
     IProjectedExportWriter CreateWriter(Stream output);
 
     Task IExportFormatProvider.WriteAsync(DataExporter source, Stream output, DataExportOptions options,

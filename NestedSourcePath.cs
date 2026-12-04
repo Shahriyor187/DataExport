@@ -20,7 +20,7 @@ internal static class NestedSourcePath
             throw new ArgumentException("Nested source paths are not supported for database readers. Alias columns in the query.");
     }
 
-    internal static bool TryRead(IReadOnlyDictionary<string, object?> row, string path, out object? value)
+    internal static bool TryRead<TValue>(IReadOnlyDictionary<string, TValue> row, string path, out object? value)
     {
         value = row;
         foreach (string segment in path.Split('.'))

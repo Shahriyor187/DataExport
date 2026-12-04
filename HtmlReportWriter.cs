@@ -6,10 +6,15 @@ namespace DataExportPackage;
 /// <summary>Standalone HTML report appearance. All user text is encoded, not interpreted as markup.</summary>
 public sealed class HtmlReportOptions
 {
+    /// <summary>Visible report title and browser page title.</summary>
     public string Title { get; init; } = "Data report";
+    /// <summary>Optional explanatory text below the title.</summary>
     public string? Subtitle { get; init; }
+    /// <summary>Six-digit hexadecimal header color including the hash prefix.</summary>
     public string AccentColor { get; init; } = "#24466B";
+    /// <summary>Whether to apply alternating background colors to data rows.</summary>
     public bool AlternatingRows { get; init; } = true;
+    /// <summary>Maximum UTF-16 length of a single cell before encoding.</summary>
     public int MaxCellCharacters { get; init; } = 32767;
 }
 
