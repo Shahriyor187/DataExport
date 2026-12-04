@@ -1,0 +1,31 @@
+name: Phase 5 performance acceptance
+on:
+  push:
+    branches: [master, "feat/phase-5-extensibility"]
+  pull_request:
+    branches: [master, "feat/phase-4-reporting"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build benchmarks/DataExport.Benchmarks/DataExport.Benchmarks.csproj -c Release
+      - name: Measure and verify equivalent outputs
+        run: |
+          mkdir -p results
+          dotnet run --no-build -c Release --project benchmarks/DataExport.Benchmarks/DataExport.Benchmarks.csproj -- --phase5 | tee results/phase5.json
+          python3 -c 'import json; d=json.load(open("results/phase5.json")); assert len(d["results"]) == 40'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataexport-phase5-performance
+          path: results/

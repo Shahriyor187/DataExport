@@ -159,6 +159,17 @@ try
     if (html.Summary?.RowsWritten != 2 || !File.ReadAllText(html.OutputPath).Contains("&lt;Results&gt;"))
         throw new Exception("HTML report mismatch.");
 
+    var map = new ExportRowMap<ConsumerRow>([new("Name", x => x.Name), new("Score", x => x.Score)]);
+    var registry = new ExportFormatRegistry();
+    var mapped = DataExporter.FromMapped(new[] { new ConsumerRow("Amina", 1450, true) }, map);
+    var mappedFile = await registry.ExportFileAsync(mapped, Path.Combine(root, "mapped.csv"), "csv");
+    if (mappedFile.Summary?.RowsWritten != 1 || !File.ReadAllText(mappedFile.OutputPath).Contains("Amina,1450"))
+        throw new Exception("Explicit mapping registry mismatch.");
+    var transformed = ExportParallel.SelectAsync(Generate(), (row, _) => ValueTask.FromResult(row with { Score = row.Score + 1 }), 2);
+    var parallelFile = await DataExporter.WriteDelimitedFileAsync(map.ProjectAsync(transformed), Path.Combine(root, "parallel.csv"),
+        options: new() { Columns = map.Columns });
+    if (parallelFile.Summary?.RowsWritten != 2 || !File.ReadAllText(parallelFile.OutputPath).Contains("Amina,1451"))
+        throw new Exception("Parallel mapping mismatch.");
     Console.WriteLine("Packed DataExport consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }
