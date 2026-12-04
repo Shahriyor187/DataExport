@@ -17,8 +17,34 @@ public sealed class DatasetInspectionOptions
 /// <summary>Broad runtime value categories, not a guarantee of future row types.</summary>
 public enum InspectedValueKind
 {
-    Integer, FloatingPoint, Decimal, Boolean, Text, DateTime, DateTimeOffset,
-    Date, Time, Duration, Guid, Binary, Object, Collection
+    /// <summary>Integral numeric value.</summary>
+    Integer,
+    /// <summary>Binary floating-point value.</summary>
+    FloatingPoint,
+    /// <summary>Decimal numeric value.</summary>
+    Decimal,
+    /// <summary>Boolean value.</summary>
+    Boolean,
+    /// <summary>Text value.</summary>
+    Text,
+    /// <summary>Date and time value.</summary>
+    DateTime,
+    /// <summary>Date and time with an offset.</summary>
+    DateTimeOffset,
+    /// <summary>Date-only value.</summary>
+    Date,
+    /// <summary>Time-only value.</summary>
+    Time,
+    /// <summary>Time interval.</summary>
+    Duration,
+    /// <summary>Globally unique identifier.</summary>
+    Guid,
+    /// <summary>Binary data.</summary>
+    Binary,
+    /// <summary>Other object value.</summary>
+    Object,
+    /// <summary>Collection value.</summary>
+    Collection
 }
 
 /// <summary>Statistics for a discovered source column within the inspected sample.</summary>

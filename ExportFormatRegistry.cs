@@ -4,7 +4,9 @@ namespace DataExportPackage;
 /// retain it after completion, or report completion before all writes finish.</summary>
 public interface IExportFormatProvider
 {
+    /// <summary>Identifier used to select this provider.</summary>
     string FormatId { get; }
+    /// <summary>Writes the requested format to the caller-owned output stream.</summary>
     Task WriteAsync(DataExporter source, Stream output, DataExportOptions options, CancellationToken cancellationToken);
 }
 
@@ -18,8 +20,10 @@ public sealed class ExportFormatRegistry
         ["excel"] = ExportFormat.Excel, ["html"] = ExportFormat.Html
     };
     private readonly Dictionary<string, IExportFormatProvider> custom = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Canonical identifiers of the built-in and registered formats.</summary>
     public IReadOnlyList<string> SupportedFormats { get; }
 
+    /// <summary>Creates a registry with optional trusted custom providers.</summary>
     public ExportFormatRegistry(IEnumerable<IExportFormatProvider>? providers = null)
     {
         if (providers is not null)
@@ -46,6 +50,7 @@ public sealed class ExportFormatRegistry
         return id;
     }
 
+    /// <summary>Returns whether the supplied valid format identifier is registered.</summary>
     public bool Supports(string formatId)
     {
         string id = ValidateId(formatId);

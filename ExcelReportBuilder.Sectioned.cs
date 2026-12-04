@@ -3,7 +3,19 @@ using ClosedXML.Excel;
 namespace DataExportPackage;
 
 /// <summary>Built-in numeric summaries over the data rows of a single report section.</summary>
-public enum ExcelReportAggregate { Sum, Average, Count, Minimum, Maximum }
+public enum ExcelReportAggregate
+{
+    /// <summary>Sum of numeric cells.</summary>
+    Sum,
+    /// <summary>Arithmetic mean of numeric cells.</summary>
+    Average,
+    /// <summary>Count of numeric cells.</summary>
+    Count,
+    /// <summary>Smallest numeric value.</summary>
+    Minimum,
+    /// <summary>Largest numeric value.</summary>
+    Maximum
+}
 
 /// <summary>One summary formula, using a one-based section column number.</summary>
 public sealed record ExcelReportSummary(int ColumnNumber, ExcelReportAggregate Aggregate);
@@ -11,9 +23,13 @@ public sealed record ExcelReportSummary(int ColumnNumber, ExcelReportAggregate A
 /// <summary>One independently headed table in a sectioned worksheet.</summary>
 public sealed class ExcelReportSection<T>
 {
+    /// <summary>Display title of this section or report.</summary>
     public required string Title { get; init; }
+    /// <summary>Source records for this section.</summary>
     public required IEnumerable<T> Records { get; init; }
+    /// <summary>Ordered display columns for this section.</summary>
     public required IReadOnlyList<ExcelReportColumn> Columns { get; init; }
+    /// <summary>Optional summary formulas for the section.</summary>
     public IReadOnlyList<ExcelReportSummary> Summaries { get; init; } = [];
     /// <summary>One-based columns receiving a red-font conditional rule for negative numbers.</summary>
     public IReadOnlyList<int> HighlightNegativeColumns { get; init; } = [];
@@ -22,16 +38,27 @@ public sealed class ExcelReportSection<T>
 /// <summary>Workbook-independent layout for a sectioned report sheet.</summary>
 public sealed class ExcelReportLayoutOptions
 {
+    /// <summary>Display title of this section or report.</summary>
     public string? Title { get; init; }
+    /// <summary>Optional report subtitle.</summary>
     public string? Subtitle { get; init; }
+    /// <summary>Hexadecimal color for heading accents.</summary>
     public string AccentColor { get; init; } = "#24466B";
+    /// <summary>Hexadecimal fill color for alternating data rows.</summary>
     public string StripeColor { get; init; } = "#F1F5F9";
+    /// <summary>Hexadecimal fill color for summary cells.</summary>
     public string SummaryColor { get; init; } = "#E1EDF8";
+    /// <summary>Apply alternating fills to data rows.</summary>
     public bool AlternatingRowColors { get; init; } = true;
+    /// <summary>Freeze the first section header.</summary>
     public bool FreezeFirstHeader { get; init; } = true;
+    /// <summary>Number of empty rows separating adjacent sections.</summary>
     public int BlankRowsBetweenSections { get; init; } = 2;
+    /// <summary>Maximum number of sections permitted.</summary>
     public int MaxSections { get; init; } = 100;
+    /// <summary>Maximum total number of data rows.</summary>
     public long MaxDataRows { get; init; } = 100_000;
+    /// <summary>Maximum total number of cells in the report layout.</summary>
     public long MaxLayoutCells { get; init; } = 1_000_000;
 }
 

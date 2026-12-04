@@ -17,9 +17,13 @@ public sealed class ExcelReportSheetOptions
 {
     /// <summary>Optional property paths and display names. Nested paths such as Address.City are supported.</summary>
     public IReadOnlyList<ExcelReportColumn>? Columns { get; set; }
+    /// <summary>Freeze the header row while scrolling.</summary>
     public bool FreezeHeaders { get; set; } = true;
+    /// <summary>Enable worksheet filtering on the table headers.</summary>
     public bool AutoFilter { get; set; } = true;
+    /// <summary>Size columns to fit their contents when enabled.</summary>
     public bool AutoFitColumns { get; set; } = true;
+    /// <summary>Apply alternating fills to data rows.</summary>
     public bool AlternatingRowColors { get; set; } = true;
 }
 
@@ -35,6 +39,7 @@ public sealed partial class ExcelReportBuilder : IDisposable
     private MemoryStream? _ownedSaveBuffer;
     private bool _ownedSaveIsCurrent;
 
+    /// <summary>Adds a worksheet from buffered records and returns this builder.</summary>
     public ExcelReportBuilder AddSheet<T>(
         string sheetName, IEnumerable<T> records, ExcelReportSheetOptions? options = null)
     {
@@ -134,6 +139,7 @@ public sealed partial class ExcelReportBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Saves the report workbook to the specified file.</summary>
     public void SaveAs(string path)
     {
         ThrowIfDisposed();
@@ -150,6 +156,7 @@ public sealed partial class ExcelReportBuilder : IDisposable
         snapshot.CopyTo(destination);
     }
 
+    /// <summary>Writes the report workbook to the supplied stream.</summary>
     public void SaveAs(Stream destination)
     {
         ThrowIfDisposed();
@@ -224,6 +231,7 @@ public sealed partial class ExcelReportBuilder : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
 
+    /// <summary>Releases workbook and owned temporary resources.</summary>
     public void Dispose()
     {
         if (_disposed) return;
