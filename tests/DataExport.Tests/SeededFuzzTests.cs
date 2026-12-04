@@ -156,7 +156,7 @@ public sealed class SeededFuzzTests
         Assert.Equal(expected.Length, document.RootElement.GetArrayLength());
         using var lines = new StringReader(Encoding.UTF8.GetString(ndjson.ToArray()));
         xml.Position = 0;
-        var entries = XDocument.Load(xml).Root!.Elements("entry").ToArray();
+        var entries = XDocument.Load(xml, LoadOptions.PreserveWhitespace).Root!.Elements("entry").ToArray();
         Assert.Equal(expected.Length, entries.Length);
         for (int i = 0; i < expected.Length; i++)
         {
@@ -174,6 +174,19 @@ public sealed class SeededFuzzTests
         }
         Assert.Null(lines.ReadLine());
         Assert.True(json.CanWrite && ndjson.CanWrite && xml.CanWrite);
+    }
+
+    [Fact]
+    public async Task XmlOraclePreservesWhitespaceOnlyFieldsAndCarriageReturns()
+    {
+        string[] values = [" ", "\t", "\r", "\r\n", " \t\n ", "a\rb"];
+        using var output = new MemoryStream();
+        await DataExporter.WriteXmlAsync(Source(values.Select((value, i) => new Row(i, value, true))), output,
+            new DataExportOptions { Columns = ["Text"] });
+        output.Position = 0;
+        var actual = XDocument.Load(output, LoadOptions.PreserveWhitespace).Root!
+            .Elements("entry").Select(entry => entry.Element("Text")!.Value);
+        Assert.Equal(values, actual);
     }
 
     [Theory]
