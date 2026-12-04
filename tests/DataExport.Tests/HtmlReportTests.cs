@@ -31,6 +31,7 @@ public sealed class HtmlReportTests : IDisposable
         Assert.DoesNotContain("<script>", html);
         Assert.DoesNotContain("A&amp;B", html);
         Assert.Contains("Content-Security-Policy", html);
+        Assert.Contains("@media screen and (max-width:600px){th{overflow-wrap:normal}}", html);
         Assert.EndsWith("</html>", html);
         Assert.True(output.CanWrite);
     }

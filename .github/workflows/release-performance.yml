@@ -1,7 +1,7 @@
 name: Phase 6 release performance comparison
 on:
   push:
-    branches: ["feat/phase-6-acceptance"]
+    branches: [master, "feat/phase-6-acceptance"]
   pull_request:
     branches: ["feat/phase-5-extensibility", master]
     paths:
