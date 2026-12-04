@@ -23,13 +23,13 @@ public sealed partial class DataExporter
 
         options ??= new DataExportOptions();
         ValidateCsvOptions(options);
-        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.TotalRows, cancellationToken);
+        var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, options.MaxRows == 0 ? 0 : options.ValidationReport?.Mode == SchemaValidationMode.SkipInvalidRow ? null : options.TotalRows, cancellationToken);
         var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (names.Any(string.IsNullOrWhiteSpace) ||
             names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new ArgumentException("Database field names must be unique and nonempty. Alias columns in the query.", nameof(reader));
 
-        var columns = options.Columns?.ToArray() ?? names;
+        var columns = MappedColumnNames(options)?.ToArray() ?? options.Columns?.ToArray() ?? names;
         if (columns.Any(string.IsNullOrWhiteSpace) ||
             columns.Distinct(StringComparer.Ordinal).Count() != columns.Length)
             throw new ArgumentException("Columns must contain unique, nonempty names.", nameof(options));
@@ -39,7 +39,11 @@ public sealed partial class DataExporter
         for (var i = 0; i < columns.Length; i++)
         {
             if (!ordinals.TryGetValue(columns[i], out var ordinal))
+            {
+                if (options.ColumnMappings?[i].Schema?.Required == true)
+                    throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, columns[i]);
                 throw new ArgumentException($"Unknown database column '{columns[i]}'.", nameof(options));
+            }
             readOrder.Add((ordinal, i));
         }
         readOrder.Sort((a, b) => a.Source.CompareTo(b.Source));
@@ -52,7 +56,7 @@ public sealed partial class DataExporter
         cancellationToken.ThrowIfCancellationRequested();
         await using var writer = new StreamWriter(output, options.CsvEncoding ?? Utf8WithoutBom, 8192, leaveOpen: true);
         if (options.CsvIncludeHeaders && columns.Length > 0)
-            await writer.WriteLineAsync(JoinCsv(columns.Select(c => CsvValue(c, protect)), delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await writer.WriteLineAsync(JoinCsv(OutputHeaders(columns, options).Select(c => CsvValue(c, protect)), delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
 
         long written = 0;
         while (limit is null || written < limit.Value)
@@ -63,16 +67,19 @@ public sealed partial class DataExporter
             if (!hasRow) break;
             if (remainingSkip > 0) { remainingSkip--; continue; }
 
+            bool invalid = false;
             foreach (var (source, target) in readOrder)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var isNull = await reader.IsDBNullAsync(source, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                fields[target] = isNull ? string.Empty : CsvValue(reader.GetValue(source), protect);
+                var value = isNull ? null : reader.GetValue(source);
+                fields[target] = CsvValue(options.ColumnMappings is { } mappings ? mappings[target].ValidateAndTransform(value, true, options.RowOffset + written + 1, options.ValidationReport, ref invalid) : value, protect);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             written++;
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
+            await writer.WriteLineAsync(JoinCsv(fields, delimiter).AsMemory(), cancellationToken).ConfigureAwait(false);
             progress?.RowWritten();
         }
 

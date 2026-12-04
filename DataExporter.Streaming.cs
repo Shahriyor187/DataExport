@@ -7,7 +7,8 @@ namespace DataExportPackage;
 public sealed class StreamingExcelOptions
 {
     /// <summary>Optional row progress notifications. Await the export itself to determine success.</summary>
-    public IProgress<ExportProgress>? Progress { get; init; }
+    public IProgress<ExportProgress>? Progress { get => progress; init => progress = value; }
+    private IProgress<ExportProgress>? progress;
     /// <summary>Number of data rows between progress notifications.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
     /// <summary>Optional estimated number of output data rows for streaming sources, after row selection.</summary>
@@ -20,6 +21,50 @@ public sealed class StreamingExcelOptions
 
     /// <summary>Explicit input property/field names and order. Required when later records have different keys.</summary>
     public IReadOnlyList<string>? Columns { get; set; }
+
+    /// <summary>Explicit ordered source names and aliases. Cannot be combined with Columns or ColumnHeaders.</summary>
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExportColumnMapping>? columnMappings;
+
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
+    private SchemaValidationReport? validationReport;
+
+    internal StreamingExcelOptions WithOperationCapture(OperationCapture capture)
+    {
+        var copy = (StreamingExcelOptions)MemberwiseClone();
+        copy.progress = capture;
+        copy.validationReport = capture.Report;
+        copy.Columns = Columns?.ToArray();
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
+        copy.ColumnHeaders = ColumnHeaders is Dictionary<string, string> headers
+            ? new Dictionary<string, string>(headers, headers.Comparer)
+            : ColumnHeaders;
+        return copy;
+    }
+
+
+    internal ExportColumnMapping[]? ResolvedValueMappings { get; init; }
+
+    internal StreamingExcelOptions ResolveColumnMappings()
+    {
+        if (ColumnMappings is null) return this;
+        if (Columns is not null || ColumnHeaders is not null)
+            throw new ArgumentException("ColumnMappings cannot be combined with Columns or ColumnHeaders.");
+        var mapping = ColumnMappingPlan.Create(ColumnMappings);
+        return new StreamingExcelOptions
+        {
+            Columns = mapping.Select(c => c.SourceName).ToArray(),
+            ResolvedValueMappings = mapping,
+            ValidationReport = ValidationReport,
+            ColumnHeaders = mapping.ToDictionary(c => c.SourceName, c => c.OutputHeader ?? c.SourceName, StringComparer.Ordinal),
+            WorksheetName = WorksheetName, IncludeHeaders = IncludeHeaders,
+            SplitLargeWorksheets = SplitLargeWorksheets, MaxRowsPerWorksheet = MaxRowsPerWorksheet,
+            RowOffset = RowOffset, MaxRows = MaxRows, Progress = Progress,
+            ProgressIntervalRows = ProgressIntervalRows, TotalRows = TotalRows
+        };
+    }
 
     /// <summary>Optional display headers keyed by input column name.</summary>
     public IReadOnlyDictionary<string, string>? ColumnHeaders { get; set; }
@@ -50,7 +95,8 @@ public sealed partial class DataExporter
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(records);
-        ValidateStreamingExcelArguments(destination, options ??= new StreamingExcelOptions());
+        options = (options ?? new StreamingExcelOptions()).ResolveColumnMappings();
+        ValidateStreamingExcelArguments(destination, options);
         async IAsyncEnumerable<IReadOnlyDictionary<string, object?>> Rows(
             [EnumeratorCancellation] CancellationToken ct)
         {
@@ -77,14 +123,23 @@ public sealed partial class DataExporter
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(reader);
-        ValidateStreamingExcelArguments(destination, options ??= new StreamingExcelOptions());
+        options = (options ?? new StreamingExcelOptions()).ResolveColumnMappings();
+        ValidateStreamingExcelArguments(destination, options);
         var fieldNames = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
         if (fieldNames.Distinct(StringComparer.Ordinal).Count() != fieldNames.Length)
             throw new ArgumentException("Database field names must be unique. Alias duplicate columns in the query.", nameof(reader));
+        if (options.ResolvedValueMappings is { } mappings)
+        {
+            var available = new HashSet<string>(fieldNames, StringComparer.Ordinal);
+            foreach (var map in mappings)
+                if (map.Schema?.Required == true && !available.Contains(map.SourceName))
+                    throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, map.SourceName);
+        }
         if (options.Columns is null)
             options = new StreamingExcelOptions
             {
                 Columns = fieldNames,
+                ValidationReport = options.ValidationReport,
                 ColumnHeaders = options.ColumnHeaders,
                 WorksheetName = options.WorksheetName,
                 IncludeHeaders = options.IncludeHeaders,

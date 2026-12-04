@@ -68,6 +68,38 @@ try
             throw new Exception("Report builder content mismatch.");
     }
 
+
+    var validation = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 1);
+    var safePath = Path.Combine(root, "safe.json");
+    var safe = await exporter.ExportFileAsync(safePath, ExportFormat.Json, new DataExportOptions
+    {
+        
+        ValidationReport = validation,
+        ColumnMappings = [
+            new("Score", "Points") { Schema = new() { Minimum = 1420 } },
+            new("Name") { ValueConverter = _ => "[redacted]" }
+        ]
+    }, maxOutputBytes: 4096);
+    if (safe.Summary is not { RowsSelected: 2, RowsWritten: 1, RowsSkippedBySchema: 1, InvalidCells: 1 } ||
+        safe.OutputBytes != new FileInfo(safePath).Length || validation.Warnings.Count != 1)
+        throw new Exception("Safe file summary mismatch.");
+    using (var result = JsonDocument.Parse(File.ReadAllText(safePath)))
+    {
+        var row = result.RootElement[0];
+        if (result.RootElement.GetArrayLength() != 1 || row.GetProperty("Points").GetDouble() != 1450 ||
+            row.GetProperty("Name").GetString() != "[redacted]")
+            throw new Exception("Safe file content mismatch.");
+    }
+    var original = File.ReadAllBytes(safePath);
+    try
+    {
+        await exporter.ExportFileAsync(safePath, ExportFormat.Json, maxOutputBytes: 1);
+        throw new Exception("Expected output limit rejection.");
+    }
+    catch (IOException) { }
+    if (!original.SequenceEqual(File.ReadAllBytes(safePath)))
+        throw new Exception("Safe operation replaced prior destination on failure.");
+
     Console.WriteLine("Packed DataExport consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }

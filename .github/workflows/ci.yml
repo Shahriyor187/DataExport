@@ -84,6 +84,13 @@ jobs:
       - name: Install and execute packed candidate on .NET 8 and .NET 10
         run: bash .github/scripts/test-local-package.sh
 
+      - name: Check compatibility against published v2.1.0
+        run: |
+          dotnet pack DataExport.csproj --configuration Release \
+            -p:Version=2.2.0-preview.1 -p:PackageVersion=2.2.0-preview.1 \
+            -p:PackageValidationBaselineVersion=2.1.0 \
+            --output "$RUNNER_TEMP/phase1-compat"
+
       - name: Upload NuGet build artifacts
         uses: actions/upload-artifact@v4
         with:

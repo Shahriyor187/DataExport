@@ -21,7 +21,8 @@ public enum ExportFormat
 public sealed class DataExportOptions
 {
     /// <summary>Optional row progress notifications. Await the export itself to determine success.</summary>
-    public IProgress<ExportProgress>? Progress { get; init; }
+    public IProgress<ExportProgress>? Progress { get => progress; init => progress = value; }
+    private IProgress<ExportProgress>? progress;
     /// <summary>Number of data rows between progress notifications.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
     /// <summary>Optional estimated number of output data rows for streaming sources, after row selection.</summary>
@@ -34,6 +35,26 @@ public sealed class DataExportOptions
 
     /// <summary>Explicit column names and order, or null to use all discovered columns.</summary>
     public IReadOnlyList<string>? Columns { get; set; }
+
+    /// <summary>Explicit source columns in output order, with optional aliases. Cannot be combined with Columns.</summary>
+    public IReadOnlyList<ExportColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExportColumnMapping>? columnMappings;
+
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
+    private SchemaValidationReport? validationReport;
+
+    internal DataExportOptions WithOperationCapture(OperationCapture capture)
+    {
+        var copy = (DataExportOptions)MemberwiseClone();
+        copy.progress = capture;
+        copy.validationReport = capture.Report;
+        copy.Columns = Columns?.ToArray();
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
+        return copy;
+    }
+
 
     /// <summary>Field separator for CSV; comma by default.</summary>
     public char CsvDelimiter { get; set; } = ',';

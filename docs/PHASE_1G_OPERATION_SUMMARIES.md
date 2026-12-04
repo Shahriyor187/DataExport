@@ -1,0 +1,7 @@
+# Phase 1G — successful operation summaries
+
+All safe-file methods return an ExportFileResult with Summary populated after publication. Summary includes format, selected logical rows (after RowOffset/MaxRows), emitted logical rows, rows skipped by schema, validation mode, invalid cell count, omitted warning count and bounded immutable warning snapshot. Headers, physical CSV lines and rows outside the selected window are excluded. It uses the writers' final internal row count, not asynchronously delivered progress. Existing Progress callbacks keep their cadence and exceptions still propagate. The caller-owned ValidationReport continues to accumulate observations even on failure; each safe operation has a fresh internal report forwarding observations to it, so successful summaries never include earlier operations' warnings. Without a supplied report strict mode remains the default. The warning cap applies to each snapshot and independently to the supplied cumulative report.
+
+Failures still throw; no success result is returned. Snapshot creation happens before the publication rename. The original positional constructor and legacy APIs remain unchanged. This covers staged file APIs only; caller-owned streams still expose progress and validation reports rather than a publication receipt. XLSX counts logical records, not guaranteed nonempty worksheet rows. No dependency additions.
+
+Example: var result = await exporter.ExportFileAsync("report.csv", ExportFormat.Csv, options); Console.WriteLine(result.Summary!.RowsWritten);
