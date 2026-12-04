@@ -90,6 +90,9 @@ public sealed partial class DataExporter
             case ExportFormat.Json:
                 exporter.ToJson(filePath, options);
                 break;
+            case ExportFormat.Ndjson:
+                exporter.ToNdjson(filePath, options);
+                break;
             case ExportFormat.Xml:
                 exporter.ToXml(filePath, options);
                 break;
@@ -124,6 +127,9 @@ public sealed partial class DataExporter
                 progress?.Finish();
                 break;
             }
+            case ExportFormat.Ndjson:
+                await WriteStructuredRecordsAsync(BufferedJsonSource(), output, ExportFormat.Ndjson, options, cancellationToken).ConfigureAwait(false);
+                break;
             case ExportFormat.Xml:
             {
                 var progress = BufferedProgress(options, cancellationToken);
@@ -169,6 +175,12 @@ public sealed partial class DataExporter
                 throw new ArgumentOutOfRangeException(nameof(format));
         }
         cancellationToken.ThrowIfCancellationRequested();
+
+        async IAsyncEnumerable<Dictionary<string, object>> BufferedJsonSource()
+        {
+            foreach (var row in _data) yield return row;
+            await Task.CompletedTask;
+        }
     }
 
     /// <summary>Exports CSV without buffering the entire output in memory.</summary>

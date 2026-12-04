@@ -7,6 +7,12 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Xml;
 
+if (args.Length > 0 && args[0] == "--phase2")
+{
+    await Phase2Benchmark.RunAsync(args);
+    return;
+}
+
 if (args.SequenceEqual(new[] { "--progress" }))
 {
     await ProgressBenchmark.RunAsync();
