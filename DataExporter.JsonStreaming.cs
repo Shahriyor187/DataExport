@@ -122,7 +122,7 @@ public sealed partial class DataExporter
         ArgumentNullException.ThrowIfNull(records);
         options ??= new DataExportOptions();
         var plan = StructuredProjection(options);
-        if (format != ExportFormat.Xml) ValidateJsonHierarchy(options, plan);
+        if (format is ExportFormat.Json or ExportFormat.Ndjson) ValidateJsonHierarchy(options, plan);
         async IAsyncEnumerable<Dictionary<string, object>> Selected([EnumeratorCancellation] CancellationToken ct)
         {
             long skipped = 0, selected = 0;
@@ -139,7 +139,11 @@ public sealed partial class DataExporter
                 if (options.MaxRows is long limit && selected >= limit) yield break;
             }
         }
-        await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
+        if (format == ExportFormat.Html)
+            await WriteHtmlCoreAsync(Selected(token), output, options,
+                (plan ?? throw new ArgumentException("HTML requires explicit columns.")).Select(m => m.OutputHeader ?? m.SourceName).ToArray(), token).ConfigureAwait(false);
+        else
+    await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
     }
 
     private static async Task WriteDatabaseStructuredAsync(DbDataReader reader, Stream output, ExportFormat format,
@@ -163,7 +167,7 @@ public sealed partial class DataExporter
                         throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, mapping.SourceName);
                     throw new ArgumentException($"Unknown database column '{mapping.SourceName}'.", nameof(options));
                 }
-        if (format != ExportFormat.Xml && options.JsonNestDottedNames)
+        if (format is (ExportFormat.Json or ExportFormat.Ndjson) && options.JsonNestDottedNames)
             JsonHierarchy.Validate(plan?.Select(m => m.OutputHeader ?? m.SourceName) ?? names);
         var chosen = plan is null ? null : new HashSet<string>(plan.Select(m => m.SourceName), StringComparer.Ordinal);
         var readOrder = Enumerable.Range(0, names.Length).Where(i => chosen is null || chosen.Contains(names[i])).ToArray();
@@ -190,7 +194,11 @@ public sealed partial class DataExporter
                 if (row is not null) yield return row;
             }
         }
-        await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
+        if (format == ExportFormat.Html)
+            await WriteHtmlCoreAsync(Selected(token), output, options,
+                plan?.Select(m => m.OutputHeader ?? m.SourceName).ToArray() ?? names, token).ConfigureAwait(false);
+        else
+            await WriteStructuredCoreAsync(Selected(token), output, format, options, token).ConfigureAwait(false);
     }
 
     private static Task WriteStructuredCoreAsync(IAsyncEnumerable<Dictionary<string, object>> rows,

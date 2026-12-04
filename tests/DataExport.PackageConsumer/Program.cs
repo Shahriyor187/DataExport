@@ -124,6 +124,41 @@ try
             throw new Exception("Hierarchical NDJSON mismatch.");
     }
 
+    var template = Path.Combine(root, "template.xlsx");
+    using (var book = new XLWorkbook())
+    {
+        var sheet = book.AddWorksheet("Report");
+        sheet.Cell("A1").Value = "Name";
+        sheet.Cell("B1").Value = "Score";
+        sheet.Range("A2:B3").Style.Fill.BackgroundColor = XLColor.LightBlue;
+        sheet.Cell("B4").FormulaA1 = "SUM(B2:B3)";
+        book.SaveAs(template);
+    }
+    var populated = await exporter.ExportExcelTemplateAsync(template, Path.Combine(root, "populated.xlsx"),
+        new() { WorksheetName = "Report", RowCapacity = 2 },
+        new() { Columns = ["Name", "Score"] });
+    using (var book = new XLWorkbook(populated.OutputPath))
+        if (book.Worksheet(1).Cell("B4").FormulaA1 != "SUM(B2:B3)" ||
+            book.Worksheet(1).Cell("B3").GetDouble() != 1400)
+            throw new Exception("Template reporting mismatch.");
+    using (var builder = new ExcelReportBuilder())
+    {
+        builder.AddSectionedSheet("Report", new ExcelReportSection<ConsumerRow>[]
+        {
+            new() { Title = "Results", Records = new[] { new ConsumerRow("Amina", 1450, true) },
+                Columns = [new("Name", "Name"), new("Score", "Score")],
+                Summaries = [new(2, ExcelReportAggregate.Sum)] }
+        });
+        var reportFile = await builder.SaveFileAsync(Path.Combine(root, "sectioned.xlsx"));
+        using var book = new XLWorkbook(reportFile.OutputPath);
+        if (book.Worksheet(1).Cell("B4").FormulaA1 != "SUM(B3:B3)")
+            throw new Exception("Sectioned report mismatch.");
+    }
+    var html = await DataExporter.WriteHtmlFileAsync(Generate(), Path.Combine(root, "report.html"),
+        new DataExportOptions { Columns = ["Name", "Score"], HtmlReport = new() { Title = "<Results>" } });
+    if (html.Summary?.RowsWritten != 2 || !File.ReadAllText(html.OutputPath).Contains("&lt;Results&gt;"))
+        throw new Exception("HTML report mismatch.");
+
     Console.WriteLine("Packed DataExport consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }

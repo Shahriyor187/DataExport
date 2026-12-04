@@ -1,0 +1,46 @@
+name: Reporting render acceptance
+on:
+  push:
+    branches: [master, "feat/phase-4-reporting"]
+  pull_request:
+    branches: [master, "feat/phase-3-data-engineering"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CI-only independent renderers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libreoffice-calc poppler-utils fonts-dejavu-core
+          python -m pip install playwright==1.56.0 Pillow==11.3.0
+          google-chrome --version
+          libreoffice --version
+      - name: Generate actual reports
+        run: dotnet run -c Release --project tests/DataExport.ReportChecks/DataExport.ReportChecks.csproj -- report-output
+      - name: Verify independent rendering
+        run: python tests/DataExport.ReportChecks/verify.py report-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataexport-report-rendering
+          path: |
+            report-output/*.xlsx
+            report-output/*.html
+            report-output/rendered/*.pdf
+            report-output/rendered/*.png
+            report-output/rendered/*.json
+          if-no-files-found: warn
+          retention-days: 14

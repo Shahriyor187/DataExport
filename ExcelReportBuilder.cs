@@ -27,11 +27,13 @@ public sealed class ExcelReportSheetOptions
 /// Creates multi-sheet XLSX reports with typed cells, custom columns and optional totals.
 /// Unlike WriteExcelStreamingAsync, this builder uses an in-memory ClosedXML workbook.
 /// </summary>
-public sealed class ExcelReportBuilder : IDisposable
+public sealed partial class ExcelReportBuilder : IDisposable
 {
     private readonly XLWorkbook _workbook = new();
     private readonly Dictionary<string, (int Columns, int LastDataRow)> _sheets = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
+    private MemoryStream? _ownedSaveBuffer;
+    private bool _ownedSaveIsCurrent;
 
     public ExcelReportBuilder AddSheet<T>(
         string sheetName, IEnumerable<T> records, ExcelReportSheetOptions? options = null)
@@ -136,14 +138,30 @@ public sealed class ExcelReportBuilder : IDisposable
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        _workbook.SaveAs(path);
+        // Preserve ClosedXML's existing extension handling for non-XLSX paths.
+        if (!string.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            _workbook.SaveAs(path);
+            _ownedSaveIsCurrent = false;
+            return;
+        }
+        var snapshot = RenderSaveSnapshot();
+        using var destination = File.Create(path);
+        snapshot.CopyTo(destination);
     }
 
     public void SaveAs(Stream destination)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(destination);
-        _workbook.SaveAs(destination);
+        if (!destination.CanWrite) throw new ArgumentException("Destination must be writable.", nameof(destination));
+        var snapshot = RenderSaveSnapshot();
+        if (destination.CanSeek)
+        {
+            destination.Position = 0;
+            destination.SetLength(0);
+        }
+        snapshot.CopyTo(destination);
     }
 
     private static Dictionary<string, object?> ToDictionary<T>(T record)
@@ -210,6 +228,7 @@ public sealed class ExcelReportBuilder : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _workbook.Dispose();
+        try { _workbook.Dispose(); }
+        finally { _ownedSaveBuffer?.Dispose(); }
     }
 }

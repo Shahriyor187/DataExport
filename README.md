@@ -378,3 +378,7 @@ The development-only `extensions/DataExport.Parquet` project provides staged fla
 ## Dataset inspection and structured data (Phase 3 preview, unreleased)
 
 Use `Inspect` or `InspectAsync` for bounded source profiling before export. Inspection consumes async sources and readers; recreate or requery them for export. Use `UseNestedPath` for explicit source paths and `JsonNestDottedNames` for hierarchical JSON output. The optional Parquet project supports explicit logical types and compression; it remains non-packable and does not change the core dependency graph. See [inspection](docs/PHASE_3F_INSPECTION.md), [nested mapping](docs/PHASE_3D_NESTED_MAPPING.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [Parquet schema](docs/PHASE_3B_PARQUET_SCHEMA.md), and [integration](docs/PHASE_3G_INTEGRATION.md).
+
+## Professional reporting (Phase 4 preview, unreleased)
+
+Populate trusted XLSX templates with `ExportExcelTemplateAsync`, create sectioned reports using `ExcelReportBuilder.AddSectionedSheet`, and publish builder workbooks with `SaveFileAsync`. HTML reports support buffered, async and database exports with encoded text and fixed print CSS. See [templates](docs/PHASE_4A_EXCEL_TEMPLATES.md), [sections](docs/PHASE_4B_SECTIONED_REPORTS.md), [HTML](docs/PHASE_4F_HTML.md), [rendering](docs/PHASE_4G_RENDERING.md), and [acceptance](docs/PHASE_4H_ACCEPTANCE.md).
