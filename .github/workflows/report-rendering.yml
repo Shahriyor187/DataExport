@@ -1,7 +1,7 @@
 name: Reporting render acceptance
 on:
   push:
-    branches: [master, "feat/phase-4-reporting"]
+    branches: [master, "feat/phase-4-reporting", "feat/phase-6-acceptance"]
   pull_request:
     branches: [master, "feat/phase-3-data-engineering"]
   workflow_dispatch:

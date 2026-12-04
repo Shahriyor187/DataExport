@@ -1,0 +1,66 @@
+name: Phase 6 release performance comparison
+on:
+  push:
+    branches: [master, "feat/phase-6-acceptance"]
+  pull_request:
+    branches: ["feat/phase-5-extensibility", master]
+    paths:
+      - 'benchmarks/ReleaseComparison/**'
+      - '.github/workflows/release-performance.yml'
+      - '*.cs'
+      - '*.csproj'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tfm: [net8.0, net10.0]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Pack candidate and build isolated consumers
+        env:
+          TFM: ${{ matrix.tfm }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/comparison"
+          mkdir -p "$work/feed"
+          dotnet pack DataExport.csproj -c Release -p:Version=2.2.0-preview.6f -p:PackageValidationBaselineVersion=2.1.0 -o "$work/feed"
+          test -f "$work/feed/DataExport.2.2.0-preview.6f.nupkg"
+          for variant in baseline candidate; do
+            folder="$work/$variant"
+            version=2.1.0
+            if [[ "$variant" == candidate ]]; then version=2.2.0-preview.6f; fi
+            dotnet new console -n Probe -f "$TFM" -o "$folder" --no-restore
+            cp benchmarks/ReleaseComparison/Program.cs "$folder/Program.cs"
+            dotnet add "$folder/Probe.csproj" package DataExport --version "[$version]" --no-restore
+            dotnet restore "$folder/Probe.csproj" --source "$work/feed" --source https://api.nuget.org/v3/index.json --packages "$work/$variant-packages" --no-cache
+            dotnet build "$folder/Probe.csproj" -c Release --no-restore
+            test -f "$work/$variant-packages/dataexport/$version/dataexport.$version.nupkg"
+            if [[ "$variant" == candidate ]]; then cmp "$work/feed/DataExport.$version.nupkg" "$work/$variant-packages/dataexport/$version/dataexport.$version.nupkg"; fi
+          done
+      - name: Run paired release comparison
+        env:
+          TFM: ${{ matrix.tfm }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/comparison"
+          mkdir -p results
+          python3 benchmarks/ReleaseComparison/compare.py "$work/baseline/bin/Release/$TFM/Probe.dll" "$work/candidate/bin/Release/$TFM/Probe.dll" results/comparison.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-comparison-${{ matrix.tfm }}
+          path: results/
+          if-no-files-found: warn

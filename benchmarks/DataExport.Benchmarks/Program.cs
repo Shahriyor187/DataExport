@@ -7,6 +7,12 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Xml;
 
+if (args.Length > 0 && args[0] == "--endurance")
+{
+    await Endurance.RunAsync();
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--phase5")
 {
     await Phase5Benchmark.RunAsync();

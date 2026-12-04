@@ -36,10 +36,20 @@ for target in net8.0 net10.0; do
   folder="$tmp/$target"
   dotnet new console --framework "$target" --output "$folder" --no-restore
   dotnet add "$folder/$target.csproj" package DataExport \
-    --version "$version" --no-restore
+    --version "[$version]" --no-restore
   cp tests/DataExport.PackageConsumer/Program.cs "$folder/Program.cs"
   dotnet restore "$folder/$target.csproj" --configfile "$tmp/NuGet.Config" \
     --packages "$tmp/packages" --force --no-cache
   dotnet run --project "$folder/$target.csproj" \
     --configuration Release --no-restore
+  cp "$repo/examples/DevelopmentPreview/Program.cs.txt" "$folder/Program.cs"
+  dotnet run --project "$folder/$target.csproj" --configuration Release --no-restore
+  # Compile invalid declarations against the installed analyzer, not a project reference.
+  for code in DEX001 DEX002 DEX003; do
+    cp "$repo/tests/DataExport.PackageConsumer/negative/$code.cs.txt" "$folder/Program.cs"
+    if dotnet build "$folder/$target.csproj" -c Release --no-restore > "$tmp/$target-$code.log" 2>&1; then
+      echo "Expected compiler failure: $code"; exit 1
+    fi
+    grep -E "error $code:" "$tmp/$target-$code.log" || { cat "$tmp/$target-$code.log"; exit 1; }
+  done
 done

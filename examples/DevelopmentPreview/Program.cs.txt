@@ -1,0 +1,41 @@
+using DataExportPackage;
+using System.Text.Json;
+
+string dir = Path.Combine(Path.GetTempPath(), "dataexport-example-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(dir);
+try
+{
+    var map = Order.GeneratedExportMap;
+    var rows = ExportParallel.SelectAsync(Orders(), (row, _) =>
+        ValueTask.FromResult(row with { Amount = row.Amount + 1 }), 2);
+    var report = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 10);
+    var result = await DataExporter.WriteJsonFileAsync(map.ProjectAsync(rows), Path.Combine(dir, "orders.json"),
+        options: new DataExportOptions
+        {
+            JsonNestDottedNames = true,
+            ColumnMappings = [new("Id", "order.id"), new("Amount", "order.amount") { Schema = new() { Minimum = 0 } }],
+            ValidationReport = report
+        }, maxOutputBytes: 1024 * 1024);
+    using var doc = JsonDocument.Parse(File.ReadAllBytes(result.OutputPath));
+    if (result.Summary?.RowsWritten != 2 || result.Summary.RowsSkippedBySchema != 1 ||
+        doc.RootElement[0].GetProperty("order").GetProperty("amount").GetDecimal() != 11)
+        throw new Exception("Unexpected example result.");
+    var html = await DataExporter.WriteHtmlFileAsync(map.ProjectAsync(Orders()), Path.Combine(dir, "orders.html"),
+        new DataExportOptions { Columns = map.Columns, HtmlReport = new() { Title = "Orders" } });
+    if (html.Summary?.RowsWritten != 3) throw new Exception("HTML example failed.");
+    Console.WriteLine("Development example passed.");
+}
+finally { Directory.Delete(dir, true); }
+
+static async IAsyncEnumerable<Order> Orders()
+{
+    yield return new Order(1, 10);
+    yield return new Order(2, -5);
+    yield return new Order(3, 20);
+    await Task.CompletedTask;
+}
+
+[GenerateExportMap]
+public partial record Order(
+    [property: ExportMapField(Order = 0)] int Id,
+    [property: ExportMapField(Order = 1)] decimal Amount);

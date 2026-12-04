@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master, "chore/**", "feat/phase-2-streaming", "feat/phase-3-data-engineering", "feat/phase-4-reporting", "feat/phase-5-extensibility"]
+    branches: [master, "chore/**", "feat/phase-2-streaming", "feat/phase-3-data-engineering", "feat/phase-4-reporting", "feat/phase-5-extensibility", "feat/phase-6-acceptance"]
   pull_request:
-    branches: [master, "feat/phase-1-safe-file-output", "feat/phase-2-streaming", "feat/phase-3-data-engineering", "feat/phase-4-reporting"]
+    branches: [master, "feat/phase-1-safe-file-output", "feat/phase-2-streaming", "feat/phase-3-data-engineering", "feat/phase-4-reporting", "feat/phase-5-extensibility"]
 
 permissions:
   contents: read
@@ -66,6 +66,7 @@ jobs:
                   license_file,
                   "lib/net8.0/" + package_id + ".dll",
                   "lib/net10.0/" + package_id + ".dll",
+                  "analyzers/dotnet/cs/DataExport.Generator.dll",
               }
               missing = required.difference(names)
               assert not missing, f"Missing package entries: {sorted(missing)}"
@@ -73,6 +74,10 @@ jobs:
               assert len(nuspecs) == 1, f"Expected one nuspec, got {nuspecs}"
               root = ET.fromstring(archive.read(nuspecs[0]))
               metadata = next(child for child in root if child.tag.endswith("metadata"))
+              assert not any(name.startswith("lib/") and ("Generator.dll" in name or "Microsoft.CodeAnalysis" in name) for name in names), "Compiler assemblies in runtime assets"
+              for dep in metadata.iter():
+                  if dep.tag.endswith("dependency"):
+                      assert not dep.attrib.get("id", "").startswith(("DataExport.Generator", "Microsoft.CodeAnalysis")), "Compiler dependency leaked"
               readme = next(
                   (child.text for child in metadata if child.tag.endswith("readme")),
                   None,

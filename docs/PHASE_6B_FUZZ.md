@@ -1,0 +1,7 @@
+# Phase 6B — deterministic generated-input testing (unreleased)
+
+Four fixed seeds generate 512 records each from Unicode scalar strings, combining marks, emoji, RTL text, whitespace, delimiters, quotes, CR/LF, XML characters and formula-like prefixes, with nullable fields. Buffered and streaming CSV/TSV are checked by a separate strict delimited parser across four delimiters and both formula-protection modes (32,768 data-row comparisons). JSON/NDJSON and XML are independently parsed with randomized row windows; typed values, nested JSON aliases and exact text are checked. 128 generated invalid JSON path layouts exercise prefix conflicts in both orders, empty path segments and excessive depth, asserting existing file preservation and staging cleanup.
+
+All 12 theory cases run in existing core CI on .NET 8 and .NET 10. Seeds are embedded in test case names; text mismatches include seed and row. This is bounded deterministic property-style testing, not a coverage-guided fuzzing engine or unrestricted malicious-input test. Malformed UTF-16 and hostile file tests are separate acceptance concerns. No new dependencies. CI pending.
+
+Initial CI: four structured seeds failed on both frameworks (327/331 passed). The independent XML parser did not request preservation of whitespace-only text. It now uses LoadOptions.PreserveWhitespace, with a dedicated whitespace/CR regression. No production behavior changed; retry required to confirm this diagnosis.

@@ -1,0 +1,43 @@
+name: Phase 6 stress and endurance
+on:
+  push:
+    branches: [master, "feat/phase-6-acceptance"]
+  pull_request:
+    branches: ["feat/phase-5-extensibility", master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [xlsx, csv, tsv, endurance]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build benchmarks/DataExport.Benchmarks/DataExport.Benchmarks.csproj -c Release
+      - name: Execute and verify stress workload
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          project=benchmarks/DataExport.Benchmarks/DataExport.Benchmarks.csproj
+          case "$MODE" in
+            xlsx) dotnet run --no-build -c Release --project "$project" -- --stress --rows 1000000 --max-rows-per-sheet 500000 --max-peak-mb 1024 --results results/xlsx.json ;;
+            csv|tsv) dotnet run --no-build -c Release --project "$project" -- --delimited-stress "$MODE" 1000000 | tee results/"$MODE".log ;;
+            endurance) dotnet run --no-build -c Release --project "$project" -- --endurance | tee results/endurance.log ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataexport-stress-${{ matrix.mode }}
+          path: results/
+          if-no-files-found: warn

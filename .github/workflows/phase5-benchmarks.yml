@@ -1,7 +1,7 @@
 name: Phase 5 performance acceptance
 on:
   push:
-    branches: [master, "feat/phase-5-extensibility"]
+    branches: [master, "feat/phase-5-extensibility", "feat/phase-6-acceptance"]
   pull_request:
     branches: [master, "feat/phase-4-reporting"]
   workflow_dispatch:

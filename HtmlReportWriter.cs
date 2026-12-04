@@ -48,6 +48,7 @@ internal sealed class HtmlReportWriter(Stream output, HtmlReportOptions options,
             "th,td{padding:8px 12px;text-align:left;border:1px solid #d5dce5;white-space:pre-wrap;overflow-wrap:anywhere}" +
             "th{background:" + options.AccentColor + ";color:white}" +
             (options.AlternatingRows ? "tbody tr:nth-child(even){background:#f1f5f9}" : "") +
+            "@media screen and (max-width:600px){th{overflow-wrap:normal}}" +
             "@media print{body{margin:0}.table-wrap{overflow:visible}thead{display:table-header-group}tr{break-inside:avoid}th{print-color-adjust:exact}}" +
             "</style></head><body><main><h1>" + title + "</h1>");
         if (options.Subtitle is string subtitle) await Write("<p>" + WebUtility.HtmlEncode(subtitle) + "</p>");
