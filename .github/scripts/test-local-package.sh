@@ -42,6 +42,8 @@ for target in net8.0 net10.0; do
     --packages "$tmp/packages" --force --no-cache
   dotnet run --project "$folder/$target.csproj" \
     --configuration Release --no-restore
+  cp "$repo/examples/DevelopmentPreview/Program.cs.txt" "$folder/Program.cs"
+  dotnet run --project "$folder/$target.csproj" --configuration Release --no-restore
   # Compile invalid declarations against the installed analyzer, not a project reference.
   for code in DEX001 DEX002 DEX003; do
     cp "$repo/tests/DataExport.PackageConsumer/negative/$code.cs.txt" "$folder/Program.cs"

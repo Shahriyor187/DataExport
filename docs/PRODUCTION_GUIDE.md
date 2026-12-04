@@ -1,6 +1,6 @@
-# Production integration guide (v2.1 candidate)
+# Production integration guide (published v2.1 and development preview)
 
-These examples require the v2.1 source or the corresponding released package. Prefer a supported .NET 10 runtime.
+The original database download example works with published v2.1.0. For unreleased safe-file and structured streaming APIs, see the [development guide](DEVELOPMENT_GUIDE.md). Prefer a supported .NET 10 runtime.
 
 ## Authenticated database download
 
@@ -43,7 +43,7 @@ Use the async-record or database streaming APIs for large result sets. FromObjec
 
 Options-based CSV and TSV default to spreadsheet formula protection. The legacy single-argument CSV API retains its historical behavior; use the options-based API for untrusted data. Apostrophe prefixing is a mitigation, not a guarantee for every spreadsheet program. TSV uses CSV-style quoting, so use a compatible parser. Do not create formulas from untrusted strings in report-builder APIs.
 
-DataExport file writes are not transactional. For reliable publication, write to an application-owned private staging directory on the destination filesystem, close the output, await success, then rename the file. Clean up in a finally block. Never use an uploaded filename or untrusted path directly. Avoid overwriting existing files until conversion succeeds.
+Legacy DataExport file writes are not transactional. The unreleased safe-file APIs automate same-filesystem staging and publication; they do not promise crash durability, multi-writer coordination or filesystem sandboxing. For reliable publication, write to an application-owned private staging directory on the destination filesystem, close the output, await success, then rename the file. Clean up in a finally block. Never use an uploaded filename or untrusted path directly. Avoid overwriting existing files until conversion succeeds.
 
 Cancellation is cooperative. A synchronous serializer, workbook save or provider call may not stop immediately. Discard partial output on failure. Progress rows are not a success signal; await the export. Keep callbacks fast and avoid mutating options or resources concurrently. Do not log sensitive row values.
 
