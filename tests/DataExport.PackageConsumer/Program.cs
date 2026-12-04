@@ -170,6 +170,17 @@ try
         options: new() { Columns = map.Columns });
     if (parallelFile.Summary?.RowsWritten != 2 || !File.ReadAllText(parallelFile.OutputPath).Contains("Amina,1451"))
         throw new Exception("Parallel mapping mismatch.");
+    var generated = DataExporter.FromMapped(new[] { new ConsumerRow("Amina", 1450, true) }, ConsumerRow.GeneratedExportMap);
+    var generatedFile = await generated.ExportFileAsync(Path.Combine(root, "generated.json"), ExportFormat.Json);
+    using (var doc = JsonDocument.Parse(File.ReadAllBytes(generatedFile.OutputPath)))
+    {
+        var row = doc.RootElement[0];
+        if (row.GetProperty("Name").GetString() != "Amina" || row.GetProperty("Score").GetInt32() != 1450 ||
+            row.TryGetProperty("Active", out _))
+            throw new Exception("Installed generator mapping mismatch.");
+    }
+    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "DataExport.Generator.dll")))
+        throw new Exception("Compiler extension leaked into runtime output.");
     Console.WriteLine("Packed DataExport consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }
@@ -186,4 +197,8 @@ static async IAsyncEnumerable<ConsumerRow> Generate()
     await Task.CompletedTask;
 }
 
-public sealed record ConsumerRow(string Name, int Score, bool Active);
+[GenerateExportMap]
+public sealed partial record ConsumerRow(
+    [property: ExportMapField(Order = 0)] string Name,
+    [property: ExportMapField(Order = 1)] int Score,
+    bool Active);

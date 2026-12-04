@@ -1,0 +1,7 @@
+using DataExportPackage;
+[GenerateExportMap]
+public class InvalidModel
+{
+    [ExportMapField] public int Id { get; set; }
+}
+public static class Program { public static void Main() {} }
